@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ゴキブリポーカー</title>
+<link rel="stylesheet" href="style.css?v=0.1.0">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="game-logic.js?v=0.1.0"></script>
+</head>
+<body>
+
+<div id="rotate-overlay">
+  <div class="rotate-box">
+    <div class="rotate-icon"></div>
+    <p>横画面で遊ぶゲームです。<br>端末を横向きにしてください。</p>
+  </div>
+</div>
+
+<!-- タイトル -->
+<section id="screen-title" class="screen active">
+  <div class="title-wrap">
+    <h1>ゴキブリポーカー</h1>
+    <p class="version">v0.1.0</p>
+    <div class="title-form">
+      <label>名前 <input id="input-name" type="text" maxlength="10" placeholder="名前"></label>
+      <div class="title-actions">
+        <button id="btn-create" class="btn primary">ルームを作る</button>
+        <span class="join-row">
+          <input id="input-code" type="text" maxlength="6" placeholder="招待コード" autocomplete="off">
+          <button id="btn-join" class="btn">ルームに入る</button>
+        </span>
+      </div>
+      <p id="title-msg" class="msg"></p>
+      <div class="title-sub">
+        <button id="btn-rules-title" class="btn small">ルール</button>
+        <label class="chk"><input type="checkbox" id="chk-se" checked> 効果音</label>
+        <label class="chk"><input type="checkbox" id="chk-bgm" checked> BGM</label>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ルーム -->
+<section id="screen-room" class="screen">
+  <div class="room-wrap">
+    <h2>ルーム <span id="room-code" class="code"></span></h2>
+    <p class="room-url">招待URL: <span id="room-url"></span>
+      <button id="btn-copy-url" class="btn small">コピー</button></p>
+    <ul id="room-players" class="room-players"></ul>
+    <div class="room-settings">
+      <label>制限時間
+        <select id="select-timer">
+          <option value="0">なし</option>
+          <option value="30" selected>30秒</option>
+          <option value="60">60秒</option>
+          <option value="90">90秒</option>
+        </select>
+      </label>
+      <span id="timer-note" class="note"></span>
+    </div>
+    <p id="room-msg" class="msg"></p>
+    <div class="room-actions">
+      <button id="btn-start" class="btn primary" disabled>開始する</button>
+      <button id="btn-rules-room" class="btn small">ルール</button>
+      <button id="btn-leave-room" class="btn small">退出</button>
+    </div>
+  </div>
+</section>
+
+<!-- ゲーム -->
+<section id="screen-game" class="screen">
+  <div id="others-row"></div>
+  <div id="flow-row">
+    <div id="flow-text">待機中</div>
+    <div id="flow-card"></div>
+    <div id="timer-text"></div>
+  </div>
+  <div id="bottom-row">
+    <div id="my-front"></div>
+    <div id="my-hand"></div>
+    <div id="action-panel"></div>
+  </div>
+  <div id="stamp-bar"></div>
+  <button id="btn-rules-game" class="btn small rules-float">ルール</button>
+  <div id="wait-overlay" class="overlay hidden">
+    <div class="overlay-box">
+      <p id="wait-text"></p>
+    </div>
+  </div>
+  <div id="result-overlay" class="overlay hidden">
+    <div class="overlay-box">
+      <p id="result-text"></p>
+      <div class="overlay-actions">
+        <button id="btn-rematch" class="btn primary hidden">もう1ゲーム</button>
+        <button id="btn-back-room" class="btn">ルームに戻る</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ルール -->
+<section id="screen-rules" class="screen">
+  <div class="rules-wrap">
+    <h2>ルール</h2>
+    <div class="rules-body">
+      <p>8種類の生き物カード（各8枚・計64枚）を押し付け合うブラフゲームです。1人だけが敗者になります。</p>
+      <h3>進め方</h3>
+      <ol>
+        <li>出し手は手札から1枚選び、相手を1人選んで、生き物の名前を宣言しながら裏向きで渡します。宣言は本当でも嘘でもかまいません。</li>
+        <li>渡された人は「本当」「嘘」を判定するか、別の人に回すかを選びます。</li>
+        <li>回すときは、カードの中を自分だけ見ても、見なくてもかまいません。新しい宣言をして、まだこのカードの出し手になっていない人に渡します。</li>
+        <li>全員が出し手を務めたら、最後の人は回せず必ず判定します。</li>
+        <li>判定が正解なら直前の出し手が、外れたら判定した人が、そのカードを表向きで自分の前に置きます。置いた人が次の出し手です。</li>
+      </ol>
+      <h3>負けになる条件（どれか1つ）</h3>
+      <ul>
+        <li>自分の前に同じ生き物が4枚揃う</li>
+        <li>自分の前に8種類すべてが1枚ずつ揃う</li>
+        <li>自分が出す番で、手札が1枚もない</li>
+      </ul>
+      <h3>このアプリの決まり</h3>
+      <ul>
+        <li>制限時間（初期値30秒）を過ぎると、出す側はランダムなカードを本当の宣言でランダムな相手へ出し、受ける側は判定せずカードを引き取ります。</li>
+        <li>通信が切れた場合は60秒だけ再接続を待ちます。戻らないとそのゲームは無効です。</li>
+      </ul>
+    </div>
+    <button id="btn-rules-back" class="btn primary">戻る</button>
+  </div>
+</section>
+
+<script src="app.js?v=0.1.0"></script>
+</body>
+</html>

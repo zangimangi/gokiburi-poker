@@ -1,0 +1,171 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: "Hiragino Sans", "Noto Sans JP", sans-serif;
+  background: #20291d; color: #f2efe4; overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+input, select, button { font-size: 16px; }
+button { cursor: pointer; }
+.btn {
+  background: #3c4a35; color: #f2efe4; border: 1px solid #6d7f5e;
+  border-radius: 8px; padding: 8px 16px; min-height: 44px;
+}
+.btn.primary { background: #8a5a1d; border-color: #c98f2e; font-weight: bold; }
+.btn.small { padding: 4px 10px; min-height: 36px; font-size: 14px; }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.selected { background: #c98f2e; color: #1d1503; }
+.hidden { display: none !important; }
+.msg { color: #ffb3a0; min-height: 1.2em; font-size: 14px; }
+.note { color: #b9c4a8; font-size: 13px; }
+
+.screen { display: none; height: 100dvh; padding: 10px 14px; }
+.screen.active { display: flex; flex-direction: column; }
+
+/* 回転案内（縦向きのときだけ全面に出す） */
+#rotate-overlay {
+  display: none; position: fixed; inset: 0; z-index: 99;
+  background: #20291d; align-items: center; justify-content: center; text-align: center;
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  #rotate-overlay { display: flex; }
+}
+.rotate-icon {
+  width: 64px; height: 40px; border: 3px solid #c98f2e; border-radius: 6px;
+  margin: 0 auto 14px; transform: rotate(-70deg);
+}
+
+/* タイトル */
+#screen-title { align-items: center; justify-content: center; }
+.title-wrap { text-align: center; max-width: 560px; width: 100%; }
+.title-wrap h1 { font-size: 34px; letter-spacing: .05em; }
+.version { color: #b9c4a8; margin: 2px 0 14px; font-size: 13px; }
+.title-form label { display: block; margin-bottom: 10px; }
+.title-form input[type="text"] {
+  background: #131a11; color: #f2efe4; border: 1px solid #6d7f5e;
+  border-radius: 6px; padding: 8px 10px;
+}
+#input-name { width: 200px; }
+.title-actions { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.join-row { display: inline-flex; gap: 6px; align-items: center; }
+#input-code { width: 120px; text-transform: uppercase; }
+.title-sub { margin-top: 14px; display: flex; gap: 16px; justify-content: center; align-items: center; }
+.chk { font-size: 14px; }
+
+/* ルーム */
+.room-wrap { max-width: 620px; margin: 0 auto; width: 100%; overflow-y: auto; }
+.room-wrap h2 { font-size: 22px; }
+.code { color: #e8b34b; letter-spacing: .15em; }
+.room-url { font-size: 12px; color: #b9c4a8; word-break: break-all; margin: 4px 0 10px; }
+.room-players { list-style: none; margin-bottom: 12px; }
+.room-players li {
+  background: #2b3826; border: 1px solid #4b5c40; border-radius: 8px;
+  padding: 8px 12px; margin-bottom: 6px; display: flex; justify-content: space-between;
+}
+.room-players .disc { color: #ffb3a0; font-size: 13px; }
+.room-settings { margin-bottom: 10px; display: flex; gap: 10px; align-items: center; }
+.room-settings select { background: #131a11; color: #f2efe4; border: 1px solid #6d7f5e; border-radius: 6px; padding: 6px; }
+.room-actions { display: flex; gap: 10px; align-items: center; }
+
+/* ゲーム */
+#screen-game { padding: 6px 10px; position: relative; }
+#others-row { display: flex; gap: 6px; min-height: 86px; }
+.other-chip {
+  flex: 1; background: #2b3826; border: 1px solid #4b5c40; border-radius: 8px;
+  padding: 4px 6px; font-size: 12px; position: relative; overflow: hidden;
+}
+.other-chip.turn { border-color: #e8b34b; box-shadow: 0 0 0 1px #e8b34b; }
+.other-chip.selectable { border-color: #7fb069; cursor: pointer; }
+.other-chip.picked { background: #57683f; }
+.other-chip .nm { font-weight: bold; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.other-chip .front-mini { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 2px; }
+.mini { display: inline-flex; align-items: center; gap: 1px; background: #131a11; border-radius: 4px; padding: 0 3px; font-size: 11px; }
+.mini svg { width: 13px; height: 13px; }
+.mini.danger { background: #7a2716; color: #ffd9cf; font-weight: bold; }
+.stamp-pop {
+  position: absolute; right: 4px; top: 22px; background: #e8b34b; color: #1d1503;
+  border-radius: 10px; padding: 1px 7px; font-size: 11px; font-weight: bold; z-index: 3;
+}
+#flow-row {
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  padding: 4px 0; min-height: 74px; text-align: center;
+}
+#flow-text { font-size: 16px; max-width: 55%; }
+#flow-text .decl { color: #e8b34b; font-weight: bold; font-size: 19px; }
+#timer-text { font-size: 20px; font-weight: bold; min-width: 52px; color: #b9c4a8; }
+#timer-text.low { color: #ff8a70; }
+#bottom-row { flex: 1; display: flex; gap: 8px; min-height: 0; }
+#my-front {
+  width: 17%; background: #26331f; border: 1px solid #4b5c40; border-radius: 8px;
+  padding: 5px; font-size: 11px; overflow-y: auto;
+}
+#my-front h4, #my-hand h4 { font-size: 11px; color: #b9c4a8; margin-bottom: 3px; }
+#my-hand { flex: 1; display: flex; flex-direction: column; }
+#hand-groups { display: flex; gap: 5px; flex: 1; align-items: stretch; }
+.hand-group {
+  flex: 1; border: 2px solid transparent; border-radius: 8px; background: #2b3826;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 3px 1px; cursor: pointer; min-width: 0;
+}
+.hand-group.selected { border-color: #e8b34b; background: #47543a; }
+.hand-group .cnt { font-size: 13px; font-weight: bold; }
+.hand-group svg { width: 30px; height: 30px; }
+.hand-group .tn { font-size: 10px; white-space: nowrap; }
+.hand-group.empty { opacity: .28; cursor: default; }
+#action-panel {
+  width: 24%; min-width: 168px; display: flex; flex-direction: column; gap: 6px;
+  justify-content: center;
+}
+#action-panel .btn { width: 100%; }
+#action-panel .panel-label { font-size: 12px; color: #b9c4a8; text-align: center; }
+.decl-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.decl-grid button {
+  background: #2b3826; border: 2px solid transparent; border-radius: 6px; padding: 2px 0;
+  display: flex; flex-direction: column; align-items: center; color: #f2efe4;
+}
+.decl-grid button svg { width: 20px; height: 20px; }
+.decl-grid button span { font-size: 9px; }
+.decl-grid button.selected { border-color: #e8b34b; background: #47543a; }
+#stamp-bar { display: flex; gap: 5px; padding-top: 5px; align-items: center; }
+#stamp-bar .stamp-label { font-size: 11px; color: #b9c4a8; }
+#stamp-bar button {
+  background: #33412c; color: #e9e4cf; border: 1px solid #57683f; border-radius: 12px;
+  padding: 3px 10px; font-size: 12px; min-height: 30px;
+}
+#stamp-bar button:disabled { opacity: .4; }
+.rules-float { position: absolute; right: 10px; top: 94px; z-index: 5; }
+
+/* カード表現 */
+.cardback {
+  width: 46px; height: 64px; border-radius: 6px; flex: none;
+  background: repeating-linear-gradient(45deg, #5d3a14 0 6px, #6e471a 6px 12px);
+  border: 2px solid #c98f2e; display: flex; align-items: center; justify-content: center;
+}
+.cardface {
+  width: 52px; height: 68px; border-radius: 6px; flex: none; background: #efe8d2;
+  border: 2px solid #8a7a4d; display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.cardface svg { width: 36px; height: 36px; }
+.cardface span { font-size: 10px; color: #333; font-weight: bold; }
+.front-list { display: flex; flex-direction: column; gap: 2px; }
+.front-row { display: flex; align-items: center; gap: 4px; }
+.front-row svg { width: 16px; height: 16px; }
+.front-row.danger { color: #ff9a86; font-weight: bold; }
+
+/* 重ね表示 */
+.overlay {
+  position: absolute; inset: 0; background: rgba(10, 14, 8, .78);
+  display: flex; align-items: center; justify-content: center; z-index: 20;
+}
+.overlay-box {
+  background: #2b3826; border: 1px solid #c98f2e; border-radius: 12px;
+  padding: 22px 28px; text-align: center; max-width: 80%;
+}
+.overlay-box p { font-size: 18px; margin-bottom: 12px; white-space: pre-line; }
+.overlay-actions { display: flex; gap: 10px; justify-content: center; }
+
+/* ルール */
+.rules-wrap { max-width: 640px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; min-height: 0; }
+.rules-body { overflow-y: auto; font-size: 14px; line-height: 1.55; margin: 8px 0 12px; }
+.rules-body h3 { margin: 10px 0 4px; font-size: 15px; color: #e8b34b; }
+.rules-body ol, .rules-body ul { padding-left: 20px; }
