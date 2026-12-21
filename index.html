@@ -4,9 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ゴキブリポーカー</title>
-<link rel="stylesheet" href="style.css?v=0.1.0">
+<meta name="theme-color" content="#241a10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ゴキブリポーカー">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css?v=0.1.1">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="game-logic.js?v=0.1.0"></script>
+<script src="game-logic.js?v=0.1.1"></script>
 </head>
 <body>
 
@@ -21,7 +30,7 @@
 <section id="screen-title" class="screen active">
   <div class="title-wrap">
     <h1>ゴキブリポーカー</h1>
-    <p class="version">v0.1.0</p>
+    <p class="version">v0.1.1</p>
     <div class="title-form">
       <label>名前 <input id="input-name" type="text" maxlength="10" placeholder="名前"></label>
       <div class="title-actions">
@@ -33,6 +42,7 @@
       </div>
       <p id="title-msg" class="msg"></p>
       <div class="title-sub">
+        <button id="btn-install" class="btn small">ホームに追加</button>
         <button id="btn-rules-title" class="btn small">ルール</button>
         <label class="chk"><input type="checkbox" id="chk-se" checked> 効果音</label>
         <label class="chk"><input type="checkbox" id="chk-bgm" checked> BGM</label>
@@ -129,6 +139,23 @@
   </div>
 </section>
 
-<script src="app.js?v=0.1.0"></script>
+<!-- ホーム画面に追加の手順案内 -->
+<div id="install-sheet" class="install-overlay hidden">
+  <div class="install-box">
+    <h3>ホーム画面に追加</h3>
+    <ol id="install-steps-ios" class="install-steps">
+      <li>Safari下部の<strong>共有ボタン</strong>をタップ</li>
+      <li><strong>「ホーム画面に追加」</strong>を選ぶ</li>
+      <li>右上の<strong>「追加」</strong>をタップで完了</li>
+    </ol>
+    <ol id="install-steps-other" class="install-steps hidden">
+      <li>ブラウザの<strong>メニュー</strong>を開く</li>
+      <li><strong>「アプリをインストール」</strong>または<strong>「ホーム画面に追加」</strong>を選ぶ</li>
+    </ol>
+    <button id="btn-install-close" class="btn primary">閉じる</button>
+  </div>
+</div>
+
+<script src="app.js?v=0.1.1"></script>
 </body>
 </html>

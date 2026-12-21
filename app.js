@@ -1,5 +1,5 @@
 'use strict';
-/* ゴキブリポーカー v0.1.0 - PeerJS ホスト権威クライアント */
+/* ゴキブリポーカー v0.1.1 - PeerJS ホスト権威クライアント */
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -645,6 +645,41 @@ function renderStamps() {
   }));
 }
 
+/* ---------- ホーム画面に追加 (Junderと同じ方式) ---------- */
+let deferredInstallPrompt = null;
+function isStandalone() {
+  return (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches)) || window.navigator.standalone === true;
+}
+function isIOSDevice() {
+  const ua = window.navigator.userAgent || '';
+  return /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && window.navigator.maxTouchPoints > 1);
+}
+function refreshInstallButton() {
+  const b = $('btn-install');
+  if (b) b.classList.toggle('hidden', isStandalone());
+}
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  refreshInstallButton();
+});
+window.addEventListener('appinstalled', () => { deferredInstallPrompt = null; refreshInstallButton(); });
+async function onInstallClick() {
+  if (deferredInstallPrompt) {
+    const evp = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    try {
+      await evp.prompt();
+      try { await evp.userChoice; } catch (e) { /* ignore */ }
+      return;
+    } catch (e) { /* プロンプトを表示できない場合は手順案内へ切り替える */ }
+  }
+  $('install-steps-ios').classList.toggle('hidden', !isIOSDevice());
+  $('install-steps-other').classList.toggle('hidden', isIOSDevice());
+  $('install-sheet').classList.remove('hidden');
+}
+
 /* ================= 初期化 ================= */
 document.addEventListener('DOMContentLoaded', () => {
   $('input-name').value = saved.name || '';
@@ -673,6 +708,10 @@ document.addEventListener('DOMContentLoaded', () => {
     $('title-msg').textContent = '接続しています…';
     joinRoom(code);
   });
+  refreshInstallButton();
+  $('btn-install').addEventListener('click', onInstallClick);
+  $('btn-install-close').addEventListener('click', () => $('install-sheet').classList.add('hidden'));
+  $('install-sheet').addEventListener('click', e => { if (e.target === $('install-sheet')) $('install-sheet').classList.add('hidden'); });
   $('btn-rules-title').addEventListener('click', () => show('screen-rules'));
   $('btn-rules-room').addEventListener('click', () => show('screen-rules'));
   $('btn-rules-game').addEventListener('click', () => show('screen-rules'));
