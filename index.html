@@ -13,9 +13,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=0.1.1">
+<link rel="stylesheet" href="style.css?v=1.0.0">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="game-logic.js?v=0.1.1"></script>
+<script src="game-logic.js?v=1.0.0"></script>
 </head>
 <body>
 
@@ -29,8 +29,8 @@
 <!-- タイトル -->
 <section id="screen-title" class="screen active">
   <div class="title-wrap">
-    <h1>ゴキブリポーカー</h1>
-    <p class="version">v0.1.1</p>
+    <div class="signboard title-sign"><h1>ゴキブリポーカー</h1></div>
+    <p class="version">v1.0.0</p>
     <div class="title-form">
       <label>名前 <input id="input-name" type="text" maxlength="10" placeholder="名前"></label>
       <div class="title-actions">
@@ -86,21 +86,26 @@
     <div id="flow-card"></div>
     <div id="timer-text"></div>
   </div>
+  <div id="timer-bar" class="hidden"><div id="timer-bar-fill"></div></div>
   <div id="bottom-row">
     <div id="my-front"></div>
     <div id="my-hand"></div>
     <div id="action-panel"></div>
   </div>
   <div id="stamp-bar"></div>
+  <div id="decl-overlay" class="big-overlay hidden"><div class="decl-sign"><span id="decl-big"></span></div></div>
+  <div id="reveal-overlay" class="big-overlay hidden"><div id="reveal-card"></div><div id="reveal-word"></div></div>
+  <div id="front-popup" class="popup-overlay hidden"><div class="popup-box paper-panel"><p id="front-popup-title"></p><div id="front-popup-body"></div><button id="front-popup-close" class="btn">閉じる</button></div></div>
+  <div id="play-popup" class="popup-overlay hidden"><div class="popup-box paper-panel"><p id="play-popup-title"></p><div id="play-popup-body"></div><button id="play-popup-close" class="btn">やめる</button></div></div>
   <button id="btn-rules-game" class="btn small rules-float">ルール</button>
   <div id="wait-overlay" class="overlay hidden">
-    <div class="overlay-box">
+    <div class="overlay-box paper-panel">
       <p id="wait-text"></p>
     </div>
   </div>
   <div id="result-overlay" class="overlay hidden">
-    <div class="overlay-box">
-      <p id="result-text"></p>
+    <div class="overlay-box paper-panel">
+      <div class="signboard result-sign"><p id="result-text"></p></div><p class="memo" id="result-reason"></p>
       <div class="overlay-actions">
         <button id="btn-rematch" class="btn primary hidden">もう1ゲーム</button>
         <button id="btn-back-room" class="btn">ルームに戻る</button>
@@ -141,7 +146,7 @@
 
 <!-- ホーム画面に追加の手順案内 -->
 <div id="install-sheet" class="install-overlay hidden">
-  <div class="install-box">
+  <div class="install-box paper-panel">
     <h3>ホーム画面に追加</h3>
     <ol id="install-steps-ios" class="install-steps">
       <li>Safari下部の<strong>共有ボタン</strong>をタップ</li>
@@ -156,6 +161,6 @@
   </div>
 </div>
 
-<script src="app.js?v=0.1.1"></script>
+<script src="app.js?v=1.0.0"></script>
 </body>
 </html>
