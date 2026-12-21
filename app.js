@@ -1,5 +1,5 @@
 'use strict';
-/* ゴキブリポーカー v1.0.0 - PeerJS ホスト権威クライアント */
+/* ゴキブリポーカー v1.0.1 - PeerJS ホスト権威クライアント */
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -99,6 +99,7 @@ function genCode() {
   return c;
 }
 function peerIdFor(code) { return PEER_PREFIX + code.toLowerCase(); }
+function normalizeCode(code) { return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); }
 
 /* ================= ホスト ================= */
 function hostInit() {
@@ -279,6 +280,7 @@ function hostOnReconnect(member, conn) {
 function createRoom() {
   ensureAudio();
   if (typeof Peer === 'undefined') { $('title-msg').textContent = '通信ライブラリを読み込めませんでした。接続を確認してください。'; return; }
+  if (peer) { try { peer.destroy(); } catch (e) { /* ignore */ } peer = null; }
   roomCode = genCode();
   isHost = true; hostInit(); hostAddSelf();
   peer = new Peer(peerIdFor(roomCode));
@@ -287,7 +289,7 @@ function createRoom() {
     if (err.type === 'unavailable-id') { // コード衝突時は引き直す
       try { peer.destroy(); } catch (e) { /* ignore */ }
       createRoomRetry();
-    } else $('title-msg').textContent = '接続エラー: ' + err.type;
+    } else { $('title-msg').textContent = '接続エラー: ' + err.type; $('room-msg').textContent = '接続エラー: ' + err.type; }
   });
   peer.on('connection', conn => {
     conn.on('data', msg => hostOnGuestMessage(conn, msg));
@@ -333,17 +335,40 @@ function hostStamp(playerId, idx) {
 }
 
 /* ================= ゲスト ================= */
+const JOIN_TIMEOUT_MS = 15000;
+let joinAttempt = 0, joinTimer = null;
+function cleanupGuestPeer() {
+  if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; }
+  if (hostConn) { try { hostConn.close(); } catch (e) { /* ignore */ } hostConn = null; }
+  if (peer && !isHost) { try { peer.destroy(); } catch (e) { /* ignore */ } peer = null; }
+}
 function joinRoom(code) {
   ensureAudio();
   if (typeof Peer === 'undefined') { $('title-msg').textContent = '通信ライブラリを読み込めませんでした。'; return; }
-  roomCode = code.toUpperCase(); isHost = false;
+  const attempt = ++joinAttempt;
+  roomCode = normalizeCode(code); isHost = false;
+  cleanupGuestPeer();
+  let joined = false;
+  const isCurrent = () => attempt === joinAttempt;
+  const failJoin = message => {
+    if (!isCurrent() || joined) return;
+    joinAttempt++;
+    cleanupGuestPeer();
+    $('title-msg').textContent = message;
+  };
+  joinTimer = setTimeout(() => {
+    failJoin('接続がタイムアウトしました。ホストがルームを開いているか、通信環境を確認して、もう一度お試しください。');
+  }, JOIN_TIMEOUT_MS);
   peer = new Peer();
   peer.on('open', () => {
+    if (!isCurrent()) return;
     hostConn = peer.connect(peerIdFor(roomCode), { reliable: true });
     hostConn.on('open', () => {
+      if (!isCurrent()) return;
       hostConn.send({ t: 'join', token: myId, name: saved.name || 'ゲスト' });
     });
     hostConn.on('data', msg => {
+      if (!isCurrent()) return;
       if (msg.t === 'view') {
         const wasPhase = view && view.phase;
         view = msg.view;
@@ -351,17 +376,40 @@ function joinRoom(code) {
         if (view.phase === 'game' || view.phase === 'over') show('screen-game');
         if (view.phase === 'lobby') show('screen-room');
         render();
-      } else if (msg.t === 'joined') { enterRoom(); }
-      else if (msg.t === 'joinError') { $('title-msg').textContent = msg.message; $('room-msg').textContent = msg.message; }
+      } else if (msg.t === 'joined') {
+        joined = true;
+        if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; }
+        enterRoom();
+      }
+      else if (msg.t === 'joinError') { joined = true; failJoinSilent(msg.message); }
       else if (msg.t === 'peekResult') onPeekResult(msg);
       else if (msg.t === 'se') playSe(msg.kind);
     });
-    hostConn.on('close', onHostGone);
+    hostConn.on('error', err => {
+      failJoin('接続エラーが発生しました（' + (err && err.type ? err.type : 'unknown') + '）。通信環境を確認して、もう一度お試しください。');
+    });
+    hostConn.on('iceStateChanged', state => {
+      if (state === 'failed') failJoin('相手と接続できませんでした。通信環境（Wi-Fi／モバイル回線）を確認して、もう一度お試しください。');
+      else if (state === 'disconnected' && !joined) { /* 一時的な切断はタイムアウト判定に任せる */ }
+    });
+    hostConn.on('close', () => {
+      if (!joined) failJoin('接続が切れました。もう一度お試しください。');
+      else onHostGone();
+    });
   });
   peer.on('error', err => {
-    if (err.type === 'peer-unavailable') $('title-msg').textContent = 'そのコードのルームが見つかりません';
-    else $('title-msg').textContent = '接続エラー: ' + err.type;
+    if (!isCurrent() || joined) return;
+    if (err.type === 'peer-unavailable') failJoin('そのコードのルームが見つかりません');
+    else failJoin('接続エラー: ' + err.type + '。通信環境を確認して、もう一度お試しください。');
   });
+  function failJoinSilent(message) {
+    // ホストから明示的に拒否された場合: 理由を表示し、再試行できるよう後片付けする
+    if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; }
+    joinAttempt++;
+    cleanupGuestPeer();
+    $('title-msg').textContent = message;
+    $('room-msg').textContent = message;
+  }
 }
 function onHostGone() {
   if (view && (view.phase === 'game')) {
@@ -520,7 +568,11 @@ function renderGame() {
   v.myHand.forEach(t => { handMap[t] = (handMap[t] || 0) + 1; });
   let hh = '<h4>自分の手札（' + v.myHand.length + '枚）</h4><div class="fan-wrap">';
   const ordered = L.TYPES.flatMap(t => v.myHand.filter(x => x === t));
-  const spread = Math.min(40, ordered.length * 3.2), overlap = ordered.length > 1 ? Math.min(34, Math.max(0, (ordered.length * 54 - 320) / (ordered.length - 1))) : 0;
+  const uScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 1;
+  const cardW = 52 * uScale;
+  const availW = Math.max(140, mh.clientWidth - 10);
+  const totalW = ordered.length * cardW;
+  const spread = Math.min(40, ordered.length * 3.2), overlap = ordered.length > 1 ? Math.min(cardW * .72, Math.max(0, (totalW - Math.min(totalW, availW)) / (ordered.length - 1))) : 0;
   const selectedIndex = isMyPlayTurn() ? ordered.findIndex(t => t === sel.card) : -1;
   ordered.forEach((t, i) => {
     const angle = ordered.length > 1 ? -spread / 2 + spread * i / (ordered.length - 1) : 0;
@@ -717,7 +769,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('chk-bgm').checked = !!saved.bgm;
   const params = new URLSearchParams(location.search);
   const roomParam = params.get('room');
-  if (roomParam) $('input-code').value = roomParam.toUpperCase();
+  if (roomParam) $('input-code').value = normalizeCode(roomParam);
 
   document.body.addEventListener('pointerdown', ensureAudio, { once: false });
   $('chk-se').addEventListener('change', e => { saved.se = e.target.checked; persist(); });
@@ -732,7 +784,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('btn-join').addEventListener('click', () => {
     saved.name = $('input-name').value.trim(); persist();
-    const code = $('input-code').value.trim().toUpperCase();
+    const code = normalizeCode($('input-code').value);
     if (!saved.name) { $('title-msg').textContent = '名前を入力してください'; return; }
     if (code.length !== 6) { $('title-msg').textContent = '招待コードは6文字です'; return; }
     $('title-msg').textContent = '接続しています…';
