@@ -1,4 +1,4 @@
-/* ゴキブリポーカー v1.2.1 — real low-poly 3D background (Three.js r128).
+/* ゴキブリポーカー v1.2.2 — real low-poly 3D background (Three.js r128).
    A dirty hut interior rendered at low internal resolution with vertex
    snapping, flat-shaded primitive-built figures seated around a table.
    DOM UI stays on top; this layer never intercepts input. */
@@ -99,7 +99,7 @@
     var c = document.createElement('canvas'); c.width = 16; c.height = 128;
     var ctx = c.getContext('2d');
     var g = ctx.createLinearGradient(0, 0, 0, 128);
-    g.addColorStop(0, 'rgba(255,196,110,0.55)'); g.addColorStop(1, 'rgba(255,180,90,0)');
+    g.addColorStop(0, 'rgba(255,196,110,0.38)'); g.addColorStop(1, 'rgba(255,180,90,0)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, 16, 128);
     return new THREE.CanvasTexture(c);
   })();
@@ -174,11 +174,13 @@
 
   var floor = mesh(new THREE.PlaneGeometry(14, 10), floorMat, 0, 0, -0.6, false, true);
   floor.rotation.x = -Math.PI / 2; scene.add(floor);
-  var backWall = mesh(new THREE.PlaneGeometry(14, 4.8), wallMat, 0, 2.4, -5.1, false, true);
+  /* walls do NOT receive shadows: the lamp would otherwise throw huge
+     figure silhouettes onto them that read as extra "audience" people */
+  var backWall = mesh(new THREE.PlaneGeometry(14, 4.8), wallMat, 0, 2.4, -5.1, false, false);
   scene.add(backWall);
-  var leftWall = mesh(new THREE.PlaneGeometry(10, 4.8), wallMat, -6.6, 2.4, -0.6, false, true);
+  var leftWall = mesh(new THREE.PlaneGeometry(10, 4.8), wallMat, -6.6, 2.4, -0.6, false, false);
   leftWall.rotation.y = Math.PI / 2; scene.add(leftWall);
-  var rightWall = mesh(new THREE.PlaneGeometry(10, 4.8), wallMat, 6.6, 2.4, -0.6, false, true);
+  var rightWall = mesh(new THREE.PlaneGeometry(10, 4.8), wallMat, 6.6, 2.4, -0.6, false, false);
   rightWall.rotation.y = -Math.PI / 2; scene.add(rightWall);
   var ceil = mesh(new THREE.PlaneGeometry(14, 10), lam({ color: 0x1c110a }), 0, 4.7, -0.6);
   ceil.rotation.x = Math.PI / 2; scene.add(ceil);
@@ -249,14 +251,24 @@
   var shade = mesh(new THREE.CylinderGeometry(0.17, 0.58, 0.44, 9, 1, true),
     lam({ map: clothTex, color: 0x39584a, side: THREE.DoubleSide }), 0, 2.98, 0, true, false);
   lampGroup.add(shade);
+  /* shade dressing so it reads as a shaded 3D object, not a flat cone:
+     a dark cap on top, a brass rim at the mouth, a warm inner disc */
+  var shadeCap = mesh(new THREE.CylinderGeometry(0.05, 0.19, 0.16, 9), lam({ color: 0x1f2a24 }), 0, 3.26, 0, true, false);
+  lampGroup.add(shadeCap);
+  var shadeRim = mesh(new THREE.TorusGeometry(0.575, 0.028, 5, 12), lam({ color: 0x9a7a3a }), 0, 2.765, 0, true, false);
+  shadeRim.rotation.x = Math.PI / 2; lampGroup.add(shadeRim);
+  var shadeInner = new THREE.Mesh(new THREE.CircleGeometry(0.52, 10),
+    new THREE.MeshBasicMaterial({ color: 0xd88f3e }));
+  shadeInner.rotation.x = Math.PI / 2; shadeInner.position.set(0, 2.80, 0); lampGroup.add(shadeInner);
   var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 6),
     new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
   bulb.position.set(0, 2.82, 0); lampGroup.add(bulb);
-  var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.85 }));
-  glow.scale.set(2.1, 2.1, 1); glow.position.set(0, 2.82, 0); lampGroup.add(glow);
-  var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 2.7, 1.95, 12, 1, true),
-    new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, opacity: 0.27, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
-  shaft.position.set(0, 1.86, 0); lampGroup.add(shaft);
+  var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 }));
+  glow.scale.set(1.35, 1.35, 1); glow.position.set(0, 2.82, 0); lampGroup.add(glow);
+  /* light shaft: narrower and fainter so it never washes out the UI row */
+  var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.9, 1.7, 12, 1, true),
+    new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+  shaft.position.set(0, 2.0, 0); lampGroup.add(shaft);
   var lampLight = new THREE.PointLight(0xffb45e, 1.55, 15, 1.15);
   lampLight.position.set(0, 2.72, 0);
   lampLight.castShadow = true;
@@ -324,10 +336,10 @@
       up.rotation.set(-0.62, 0, s * 0.16);
       var upGeo = new THREE.CylinderGeometry(0.05, 0.063, 0.36, 6); upGeo.translate(0, -0.18, 0);
       up.add(mesh(upGeo, cloth, 0, 0, 0, true, false));
-      var fo = new THREE.Group(); fo.position.set(0, -0.36, 0); fo.rotation.x = -1.12;
+      var fo = new THREE.Group(); fo.position.set(0, -0.36, 0); fo.rotation.x = -1.24;
       var foGeo = new THREE.CylinderGeometry(0.04, 0.049, 0.34, 6); foGeo.translate(0, -0.17, 0);
       fo.add(mesh(foGeo, style === 1 ? skin : cloth, 0, 0, 0, true, false));
-      fo.add(mesh(new THREE.BoxGeometry(0.085, 0.035, 0.15), skin, 0, -0.37, 0.015, true, false));
+      fo.add(mesh(new THREE.BoxGeometry(0.085, 0.035, 0.15), skin, 0, -0.38, 0.03, true, false));
       up.add(fo); torso.add(up);
     });
     /* fan of cards held at chest */

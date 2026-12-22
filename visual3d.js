@@ -1,4 +1,4 @@
-/* ゴキブリポーカー v1.2.1 — DOM integration for the 3D scene:
+/* ゴキブリポーカー v1.2.2 — DOM integration for the 3D scene:
    - syncs 3D seat count / player colors with the game view
    - renders the declaration as a speech bubble from the declarer's seat
      (the central sign overlay itself is hidden by visual-sample4.css)
@@ -68,58 +68,90 @@
         var idx = v.players.findIndex(function (x) { return x.id === p.id; });
         return colors[Math.max(0, idx) % colors.length] || '#888888';
       });
-      if (!list.length) list = DEFAULT_SEATS;
+      if (!list.length) list = DEFAULT_SEATS.slice(0, 2);
       sig = 'game:' + list.join(',');
     } else {
-      list = DEFAULT_SEATS;
+      list = DEFAULT_SEATS.slice(0, 2);
       sig = 'default';
     }
     if (sig !== seatSig) { seatSig = sig; window.GP3D.setSeats(list); }
   }
   setInterval(syncSeats, 400);
 
-  /* ---------- speech bubble for declarations ---------- */
   var screen = $('screen-game');
-  var bubble = document.createElement('div');
-  bubble.id = 'decl-bubble';
-  bubble.className = 'hidden';
-  bubble.innerHTML = '<span id="decl-bubble-text"></span>';
-  screen.appendChild(bubble);
-  var bubbleTimer = null;
-
   function relRect(el) {
     var sr = screen.getBoundingClientRect(), r = el.getBoundingClientRect();
     return { left: r.left - sr.left, top: r.top - sr.top, width: r.width, height: r.height,
              cx: r.left - sr.left + r.width / 2, bottom: r.bottom - sr.top };
   }
+
+  /* ---------- seat anchors ----------
+     Screen positions of the 3D figures' heads, mirroring scene3d's
+     SEAT_ANGLES. Bubbles and chain arrows anchor here (and to the
+     player's plate above) instead of floating free. */
+  var SEAT_ANGLES = { 1: [0], 2: [-38, 38], 3: [-52, 0, 52], 4: [-62, -21, 21, 62], 5: [-72, -36, 0, 36, 72] };
+  function othersOf(v) { return v.players.filter(function (p) { return p.id !== v.myId; }); }
+  function headAnchor(idx, count) {
+    var angles = SEAT_ANGLES[Math.max(1, Math.min(5, count))] || SEAT_ANGLES[3];
+    var a = (angles[idx] || 0) * Math.PI / 180;
+    return { x: screen.clientWidth * (0.5 + Math.sin(a) * 0.30), y: screen.clientHeight * 0.315 };
+  }
+  function plateBottom() {
+    var row = $('others-row');
+    if (!row) return 60;
+    var r = relRect(row);
+    return r.top + r.height;
+  }
+  function myAnchor() {
+    var mh = $('my-hand');
+    if (mh) { var r = relRect(mh); return { x: r.left + r.width / 2, y: r.top }; }
+    return { x: screen.clientWidth / 2, y: screen.clientHeight * 0.62 };
+  }
+  /* place a bubble under the player's plate, horizontally on their
+     figure's head, tail pointing up to the plate */
+  function placeUnderPlate(bubble, idx, count) {
+    var anchor = headAnchor(idx, count);
+    var bw = bubble.offsetWidth;
+    var sw = screen.clientWidth;
+    bubble.style.left = Math.max(bw / 2 + 4, Math.min(sw - bw / 2 - 4, anchor.x)) + 'px';
+    bubble.style.top = (plateBottom() + 8) + 'px';
+  }
+  /* place a bubble above my hand (my seat is the near side), tail down */
+  function placeAboveHand(bubble) {
+    var anchor = myAnchor();
+    var bw = bubble.offsetWidth, bh = bubble.offsetHeight;
+    var sw = screen.clientWidth;
+    bubble.style.left = Math.max(bw / 2 + 4, Math.min(sw - bw / 2 - 4, anchor.x)) + 'px';
+    bubble.style.top = Math.max(2, anchor.y - bh - 8) + 'px';
+  }
+
+  /* ---------- speech bubble for declarations ---------- */
+  var bubble = document.createElement('div');
+  bubble.id = 'decl-bubble';
+  bubble.className = 'hidden tail-up';
+  bubble.innerHTML = '<span id="decl-bubble-text"></span>';
+  screen.appendChild(bubble);
+  var bubbleTimer = null;
+
   function showBubble() {
     var v = getView();
     var text = $('decl-big').textContent;
     if (!text) return;
     $('decl-bubble-text').textContent = text;
-    bubble.classList.remove('hidden', 'from-me', 'pop');
+    bubble.classList.remove('hidden', 'pop', 'tail-up', 'tail-down');
     void bubble.offsetWidth;
-    var bw = bubble.offsetWidth;
-    var sw = screen.clientWidth;
-    var x, y, fromMe = false;
     var fromId = v && v.current ? v.current.from : null;
     if (v && fromId && fromId !== v.myId) {
-      var others = v.players.filter(function (p) { return p.id !== v.myId; });
+      var others = othersOf(v);
       var idx = others.findIndex(function (p) { return p.id === fromId; });
-      var chip = $('others-row').children[idx];
-      if (chip) {
-        var cr = relRect(chip);
-        x = cr.cx; y = cr.bottom + 10;
-      }
+      if (idx < 0) return;
+      bubble.classList.add('tail-up');
+      placeUnderPlate(bubble, idx, others.length);
+    } else {
+      /* declarer is me: bubble rises from my side of the table */
+      bubble.classList.add('tail-down');
+      placeAboveHand(bubble);
     }
-    if (x === undefined) { /* declarer is me (or unknown): bubble over my side of the table */
-      fromMe = true;
-      var fc = relRect($('flow-card'));
-      x = fc.cx; y = fc.bottom + 16;
-    }
-    bubble.classList.toggle('from-me', fromMe);
-    bubble.style.left = Math.max(bw / 2 + 4, Math.min(sw - bw / 2 - 4, x)) + 'px';
-    bubble.style.top = y + 'px';
     bubble.classList.add('pop');
     clearTimeout(bubbleTimer);
     bubbleTimer = setTimeout(hideBubble, 1400);
@@ -135,7 +167,7 @@
      not shout over each other. My own judge keeps the central display. */
   var judgeBubble = document.createElement('div');
   judgeBubble.id = 'judge-bubble';
-  judgeBubble.className = 'hidden';
+  judgeBubble.className = 'hidden tail-up';
   judgeBubble.innerHTML = '<span id="judge-bubble-text"></span>';
   screen.appendChild(judgeBubble);
   var judgeBubbleTimer = null;
@@ -151,21 +183,16 @@
     var v = getView();
     var lr = v && v.lastReveal;
     if (!lr || lr.timedOut || !lr.to || lr.to === v.myId || typeof lr.correct !== 'boolean') return;
-    var others = v.players.filter(function (p) { return p.id !== v.myId; });
+    var others = othersOf(v);
     var idx = others.findIndex(function (p) { return p.id === lr.to; });
-    var chip = $('others-row').children[idx];
-    if (!chip) return;
+    if (idx < 0) return;
     var isTrue = lr.card === lr.declared;
     var callTrue = lr.correct === isTrue; /* judge() sets correct = (isTrue === claimTrue) */
     $('judge-bubble-text').textContent = callTrue ? '本当！' : '嘘！';
     hideBubble(); /* the declaration moment is over; the call speaks now */
     judgeBubble.classList.remove('hidden', 'pop');
     void judgeBubble.offsetWidth;
-    var bw = judgeBubble.offsetWidth;
-    var sw = screen.clientWidth;
-    var cr = relRect(chip);
-    judgeBubble.style.left = Math.max(bw / 2 + 4, Math.min(sw - bw / 2 - 4, cr.cx)) + 'px';
-    judgeBubble.style.top = (cr.bottom + 10) + 'px';
+    placeUnderPlate(judgeBubble, idx, others.length);
     judgeBubble.classList.add('pop');
     document.body.classList.add('with-call');
     clearTimeout(judgeBubbleTimer);
@@ -174,6 +201,66 @@
   new MutationObserver(function () {
     if (!$('reveal-overlay').classList.contains('hidden')) showJudgeBubble(); else hideJudgeBubble();
   }).observe($('reveal-overlay'), { attributes: true, attributeFilter: ['class'] });
+
+  /* ---------- stamp bubbles ----------
+     A stamp is speech too: show it in a bubble from the sender's seat
+     (art + short label) instead of a small pop inside the chip. */
+  function getStampArt() { try { return (typeof STAMP_ART !== 'undefined') ? STAMP_ART : null; } catch (e) { return null; } }
+  function getStampLabels() { try { return (typeof STAMP_LABELS !== 'undefined') ? STAMP_LABELS : []; } catch (e) { return []; } }
+  var stampBubbles = {}; /* playerId -> {el, timer} */
+  var stampSeen = {};     /* playerId -> until (ms) of the stamp already shown */
+  function ensureStampBubble(id) {
+    if (stampBubbles[id]) return stampBubbles[id];
+    var el = document.createElement('div');
+    el.className = 'stamp-bubble hidden tail-up';
+    el.innerHTML = '<span class="sb-art"></span><span class="sb-label"></span>';
+    screen.appendChild(el);
+    stampBubbles[id] = { el: el, timer: null };
+    return stampBubbles[id];
+  }
+  function hideStampBubble(id) {
+    var rec = stampBubbles[id];
+    if (rec) { rec.el.classList.add('hidden'); clearTimeout(rec.timer); }
+  }
+  function showStampBubble(id, idx, until) {
+    var v = getView();
+    var art = getStampArt(), labels = getStampLabels();
+    if (!v || !art || !art[idx]) return;
+    var rec = ensureStampBubble(id);
+    rec.el.querySelector('.sb-art').innerHTML = art[idx];
+    rec.el.querySelector('.sb-label').textContent = labels[idx] || '';
+    rec.el.classList.remove('hidden', 'pop', 'tail-up', 'tail-down');
+    void rec.el.offsetWidth;
+    if (id === v.myId) {
+      rec.el.classList.add('tail-down');
+      placeAboveHand(rec.el);
+    } else {
+      var others = othersOf(v);
+      var oi = others.findIndex(function (p) { return p.id === id; });
+      if (oi < 0) { rec.el.classList.add('hidden'); return; }
+      rec.el.classList.add('tail-up');
+      placeUnderPlate(rec.el, oi, others.length);
+    }
+    rec.el.classList.add('pop');
+    clearTimeout(rec.timer);
+    rec.timer = setTimeout(function () { hideStampBubble(id); }, Math.max(300, until - Date.now()));
+  }
+  function pollStamps() {
+    var v = getView();
+    if (!v || !v.stamps || !$('screen-game').classList.contains('active')) return;
+    var now = Date.now();
+    Object.keys(v.stamps).forEach(function (id) {
+      var st = v.stamps[id];
+      if (!st || st.until <= now) {
+        if (stampSeen[id]) { stampSeen[id] = 0; hideStampBubble(id); }
+        return;
+      }
+      if (stampSeen[id] === st.until) return;
+      stampSeen[id] = st.until;
+      showStampBubble(id, st.idx, st.until);
+    });
+  }
+  setInterval(pollStamps, 200);
 
   /* ---------- pass-chain arrows over the table ---------- */
   var NS = 'http://www.w3.org/2000/svg';
@@ -192,33 +279,35 @@
     var v = getView();
     if (!v) return null;
     if (id === v.myId) {
-      var fc = relRect($('flow-card'));
-      return { x: fc.cx, y: fc.bottom + 26 };
+      var a = myAnchor();
+      return { x: a.x, y: a.y + 4 };
     }
-    var others = v.players.filter(function (p) { return p.id !== v.myId; });
+    var others = othersOf(v);
     var idx = others.findIndex(function (p) { return p.id === id; });
-    var chip = $('others-row').children[idx];
-    if (!chip) return null;
-    var cr = relRect(chip);
-    return { x: cr.cx, y: cr.bottom - 2 };
+    if (idx < 0) return null;
+    return headAnchor(idx, others.length);
   }
   var chainSig = '';
+  function clearChain() {
+    while (layer.firstChild) layer.removeChild(layer.firstChild);
+  }
   function drawChain() {
     var v = getView();
     var ids = [];
-    if (v && v.current && (v.gamePhase === 'decide' || v.gamePhase === 'play')) {
+    if (v && v.current && (v.gamePhase === 'decide' || v.gamePhase === 'play') &&
+        $('screen-game').classList.contains('active')) {
       ids = (v.current.actors || []).concat([v.current.to]);
     }
     var sig = ids.join('>') + '|' + screen.clientWidth + 'x' + screen.clientHeight;
     if (sig === chainSig) return;
     chainSig = sig;
-    while (layer.firstChild) layer.removeChild(layer.firstChild);
+    clearChain();
     if (ids.length < 2) return;
     svg.setAttribute('viewBox', '0 0 ' + screen.clientWidth + ' ' + screen.clientHeight);
     var fc = relRect($('flow-card'));
     var center = { x: fc.cx, y: fc.top + fc.height / 2 };
     var pts = ids.map(seatPoint);
-    if (pts.some(function (p) { return !p; })) return;
+    if (pts.some(function (p) { return !p; })) { clearChain(); return; }
     for (var i = 0; i < pts.length - 1; i++) {
       var a = pts[i], b = pts[i + 1], last = i === pts.length - 2;
       var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;

@@ -7,7 +7,9 @@
 .screen{position:relative;z-index:1}
 body.has3d{background-color:#070302;background-image:none}
 /* ---- game screen: let the 3D table and figures show through ---- */
-body.has3d .other-chip{background-image:linear-gradient(180deg,rgba(16,9,4,.10),rgba(16,9,4,.38) 62%,rgba(10,5,2,.66));background-color:transparent;box-shadow:inset 0 1px rgba(220,157,76,.16),inset 0 -3px rgba(5,3,2,.5),0 6px 12px rgba(0,0,0,.35)}
+body.has3d .other-chip{background-image:linear-gradient(180deg,rgba(27,17,8,.95),rgba(13,7,3,.97));background-color:#140b04;color:#f0e3c2;text-shadow:0 1px 2px rgba(0,0,0,.85);box-shadow:inset 0 1px rgba(220,157,76,.22),inset 0 -3px rgba(5,3,2,.5),0 6px 12px rgba(0,0,0,.45)}
+body.has3d .other-chip .nm{color:#fff3d6}
+body.has3d .other-chip .front-summary{color:#d9c9a3}
 body.has3d .other-chip::before{display:none}
 body.has3d #others-row::after{display:none}
 body.has3d #flow-row{background-image:none;background-color:transparent;box-shadow:none}
@@ -16,9 +18,13 @@ body.has3d #bottom-row::before{display:none}
 #decl-overlay{background:transparent;pointer-events:none}
 #decl-overlay .decl-sign{display:none}
 #decl-bubble,#judge-bubble{position:absolute;z-index:36;transform:translateX(-50%) rotate(-1.2deg);max-width:62%;background-image:linear-gradient(180deg,rgba(255,252,230,.5),transparent 30%),radial-gradient(ellipse at 18% 24%,rgba(101,70,34,.16) 0 1px,transparent 3px),radial-gradient(ellipse at 76% 68%,rgba(92,61,28,.13) 0 1.5px,transparent 4px),radial-gradient(ellipse at 42% 82%,rgba(120,86,42,.10) 0 1px,transparent 3px);background-size:auto,auto,auto,auto;background-color:#e6d3a3;color:#382416;border:2px solid #49351f;border-radius:calc(var(--u)*11);padding:calc(var(--u)*5) calc(var(--u)*13);font-weight:900;font-size:max(15px,calc(var(--u)*18));letter-spacing:.04em;white-space:nowrap;box-shadow:0 3px 0 #54401f,0 10px 16px rgba(5,2,1,.55);pointer-events:none}
-#decl-bubble::before,#judge-bubble::before{content:"";position:absolute;left:50%;top:calc(var(--u)*-8);width:calc(var(--u)*14);height:calc(var(--u)*14);transform:translateX(-50%) rotate(45deg);background:#ecdcb0;border-left:2px solid #49351f;border-top:2px solid #49351f}
-#decl-bubble.from-me::before{top:auto;bottom:calc(var(--u)*-8);transform:translateX(-50%) rotate(225deg)}
-#decl-bubble.pop,#judge-bubble.pop{animation:bubble-pop .18s ease-out}
+#decl-bubble.tail-up::before,#judge-bubble.tail-up::before,.stamp-bubble.tail-up::before{content:"";position:absolute;left:50%;top:calc(var(--u)*-8);width:calc(var(--u)*14);height:calc(var(--u)*14);transform:translateX(-50%) rotate(45deg);background:#ecdcb0;border-left:2px solid #49351f;border-top:2px solid #49351f}
+#decl-bubble.tail-down::after,#judge-bubble.tail-down::after,.stamp-bubble.tail-down::after{content:"";position:absolute;left:50%;bottom:calc(var(--u)*-8);width:calc(var(--u)*14);height:calc(var(--u)*14);transform:translateX(-50%) rotate(45deg);background:#e2cd97;border-right:2px solid #49351f;border-bottom:2px solid #49351f}
+#decl-bubble.pop,#judge-bubble.pop,.stamp-bubble.pop{animation:bubble-pop .18s ease-out}
+/* ---- stamp bubble: stamp art + label, spoken from the sender's seat ---- */
+.stamp-bubble{position:absolute;z-index:36;transform:translateX(-50%) rotate(-1.2deg);display:flex;align-items:center;gap:calc(var(--u)*6);background-color:#e6d3a3;color:#382416;border:2px solid #49351f;border-radius:3px;padding:calc(var(--u)*3) calc(var(--u)*9);box-shadow:inset 2px 2px 0 rgba(255,246,214,.5),inset -2px -2px 0 rgba(74,50,20,.4),0 3px 0 #54401f,0 10px 16px rgba(5,2,1,.55);pointer-events:none}
+.stamp-bubble .sb-art svg{width:calc(var(--u)*27);height:calc(var(--u)*27);display:block}
+.stamp-bubble .sb-label{font-weight:900;font-size:max(12px,calc(var(--u)*14));letter-spacing:.03em}
 /* when another player's call is in a bubble, the central result word steps back */
 body.with-call #reveal-word{font-size:calc(var(--u)*24);opacity:.85;text-shadow:1px 2px #21150d}
 @keyframes bubble-pop{from{transform:translateX(-50%) rotate(-1.2deg) scale(.55);opacity:.4}to{transform:translateX(-50%) rotate(-1.2deg) scale(1);opacity:1}}
@@ -34,7 +40,7 @@ body.with-call #reveal-word{font-size:calc(var(--u)*24);opacity:.85;text-shadow:
 #flow-card.slide-in{animation:slide-in .38s cubic-bezier(.18,.72,.25,1) both}
 #reveal-card .cardface{animation:flip-in .3s ease-out both;transform-origin:center}
 @keyframes slide-in{from{transform:perspective(640px) translateX(-58px) translateY(-10px) rotateY(30deg) rotateX(10deg);opacity:0}65%{transform:perspective(640px) translateX(4px) rotateY(-5deg);opacity:1}to{transform:perspective(640px);opacity:1}}
-@keyframes flip-in{from{transform:perspective(680px) rotateY(-14deg) scale(2.04);opacity:.6}to{transform:perspective(680px) rotateY(0) scale(2.1);opacity:1}}
+@keyframes flip-in{from{transform:perspective(680px) rotateY(-14deg) scale(1.74);opacity:.6}to{transform:perspective(680px) rotateY(0) scale(1.8);opacity:1}}
 
 /* ---- PS2-style UI: squared frames, hard bevels, low-res facet textures ----
    Angular bevels (light top-left / dark bottom-right) and stepped frames
@@ -58,4 +64,29 @@ body.texui .paper-panel,body.texui .title-form,body.texui .room-players li,body.
 body.texui .cardback,body.texui .cardface{background-image:var(--tex-paper);background-size:120px;image-rendering:pixelated}
 body.texui #decl-bubble,body.texui #judge-bubble{background-image:var(--tex-paper);background-size:140px;image-rendering:pixelated}
 body.texui #stamp-bar button,body.texui .decl-grid button{background-image:var(--tex-paper);background-size:110px;image-rendering:pixelated}
-body.texui.has3d .other-chip{background-image:linear-gradient(180deg,rgba(16,9,4,.16),rgba(10,5,2,.60)),var(--tex-dark);background-size:auto,170px}
+body.texui.has3d .other-chip{background-image:linear-gradient(180deg,rgba(25,15,6,.90),rgba(12,6,2,.94)),var(--tex-dark);background-size:auto,170px}
+body.texui .stamp-bubble{background-image:var(--tex-paper);background-size:140px;image-rendering:pixelated}
+
+/* ---- v1.2.2: readability pass — separate UI from the 3D background ---- */
+body.has3d #flow-text{background:rgba(9,5,2,.60);border-radius:4px;padding:calc(var(--u)*2) calc(var(--u)*9);text-shadow:0 1px 3px rgba(0,0,0,.9)}
+#action-panel .panel-label{text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 8px rgba(0,0,0,.55)}
+#my-hand h4{text-shadow:0 1px 3px rgba(0,0,0,.9)}
+#timer-text{text-shadow:0 1px 3px rgba(0,0,0,.95)}
+/* my front: small named cards (same card faces as the hand) */
+.front-cards{display:flex;flex-wrap:wrap;gap:calc(var(--u)*5);padding-top:calc(var(--u)*2)}
+.front-card{position:relative;flex:none}
+.front-card .front-face{width:calc(var(--u)*40);height:calc(var(--u)*50)}
+.front-card .front-face svg{width:calc(var(--u)*25);height:calc(var(--u)*25)}
+.front-card .front-face .cband span{font-size:8px;white-space:nowrap}
+.front-card.is-danger .front-face{box-shadow:0 0 0 2px #a4161a,0 3px 6px rgba(0,0,0,.4)}
+.front-card .stack-badge{top:calc(var(--u)*-6);right:calc(var(--u)*-6);min-width:calc(var(--u)*20);height:calc(var(--u)*20);line-height:calc(var(--u)*16);font-size:max(10px,calc(var(--u)*11))}
+/* stamp bar: icon + name label so each stamp reads at a glance */
+#stamp-bar button[data-stamp]{display:inline-flex;flex-direction:column;align-items:center;gap:1px;padding:calc(var(--u)*2) calc(var(--u)*5)}
+#stamp-bar .stamp-name{font-size:9px;line-height:1.1;font-weight:700}
+#btn-cpu-pause{margin-left:calc(var(--u)*4)}
+body.cpu-paused #btn-cpu-pause{background:linear-gradient(#b03a2e,#8e2f24);color:#fff;border-color:#5e0d10}
+/* pass-target rows: make the whole row read as a button */
+.play-target-row{box-shadow:0 2px 0 #54401f,0 4px 8px rgba(0,0,0,.35)}
+.play-target-row::after{content:"›";margin-left:auto;font-weight:900;font-size:20px;line-height:1;color:#705235;padding-left:6px}
+.play-target-row:active{transform:translateY(1px)}
+.play-card-info .cardface .cband span{font-size:8px;white-space:nowrap}
