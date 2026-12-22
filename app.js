@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.4.0 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.4.0';
+/* ゴキブリポーカー v1.4.1 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.4.1';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -547,10 +547,21 @@ function cleanupGuestPeer() {
   if (hostConn) { try { hostConn.close(); } catch (e) { /* ignore */ } hostConn = null; }
   if (peer && !isHost) { try { peer.destroy(); } catch (e) { /* ignore */ } peer = null; }
 }
+/* v1.4.1: ルール画面を開いている間に届いたビューの画面遷移先を保持する。
+   ルールを閉じた時点でここへ遷移し、通常の追随に戻る */
+let guestPendingScreen = null;
 function applyGuestView(v) {
   view = v;
-  if (view.phase === 'lobby') show('screen-room');
-  if (view.phase === 'game' || view.phase === 'over') show('screen-game');
+  const target = view.phase === 'lobby' ? 'screen-room'
+    : (view.phase === 'game' || view.phase === 'over') ? 'screen-game' : null;
+  if (target) {
+    const active = document.querySelector('.screen.active');
+    /* v1.4.1: ルール画面を開いている間は、ホストからの配信のたびに
+       画面が切り替わってルールが閉じてしまうため、遷移を保留する。
+       ビュー自体は保持し、ルールを閉じた後に保留先へ追随する */
+    if (active && active.id === 'screen-rules') guestPendingScreen = target;
+    else { guestPendingScreen = null; show(target); }
+  }
   render();
 }
 function handleGuestAux(msg) {
@@ -965,6 +976,14 @@ function renderGame() {
     const fit = Math.floor(availW / (1 + (k - 1) * (1 + fanOverlap)));
     cw = Math.min(cw, Math.max(34, fit));
   }
+  /* v1.4.1: スマホ版のみ手札カードを縮小する（実機報告: 手札と自分の場が
+     被る。2人戦・667×375 で扇の左端が場の右端を 28.8px×68.9px 覆って
+     いた）。CSS のスマホ判定（幅700px以下／タッチ端末かつ高さ540px以下）
+     と同じ条件で扇全体（回転半径を含む）を小さくし、場との重なりを
+     解消する。PC幅は変更しない */
+  if (window.matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 540px)').matches) {
+    cw = Math.max(30, Math.floor(cw * 0.84));
+  }
   const ch = Math.round(cw * 76 / 58);
   const spread = Math.min(48, k * 8);
   /* 「自分の手札（X枚）」の見出しは置かない（v1.3.4）。手札枚数の表示は
@@ -1131,7 +1150,12 @@ function openPlayDeclare(cardType) {
   /* 選んでいるカードを明示し、宣言グリッドでは初期値（実際の種類）を選択中として強調する */
   body.innerHTML = '<div class="play-card-info"><span>出すカード</span>' + cardFaceHtml(cardType) + '<span class="play-card-name">' + L.TYPE_NAMES[cardType] + '</span></div>' + declGridHtml(playStep.declared);
   popupGuard = Date.now(); $('play-popup').classList.remove('hidden');
-  body.querySelectorAll('[data-decl]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); playStep.declared = b.dataset.decl; sel.declared = playStep.declared; playSe('select'); openPlayTarget(); }));
+  /* v1.4.1: 宣言の確定は pointerdown でなく click（タップ完了）で受ける。
+     pointerdown の瞬間にステージが切り替わるとポップアップが上部ドックへ
+     移動し、同じタップの後半（click）が背面へ再配送される実機ブラウザが
+     あり、背面 click でポップアップが閉じて相手選択へ進めなかった。
+     click で受ければ切り替えはタップ完了後になり再配送は起きない */
+  body.querySelectorAll('[data-decl]').forEach(b => b.addEventListener('click', () => { playStep.declared = b.dataset.decl; sel.declared = playStep.declared; playSe('select'); openPlayTarget(); }));
 }
 /* 相手選択ポップアップの行（出す／回す共通）。場の種類別カウントをチップで明示する */
 function buildTargetRow(p, onPick) {
@@ -1157,6 +1181,10 @@ function buildTargetRow(p, onPick) {
   return row;
 }
 function openPlayTarget() {
+  /* v1.4.1: ステージ切り替え時にもガードを更新する。従来は宣言ステージを
+     開いた時しか更新されず、切り替え直後に背面へ届いた click（タップの
+     後半の再配送など）が「400ms経過」と判定されて閉じてしまっていた */
+  popupGuard = Date.now();
   /* v1.4.0 A案: 相手選択中はポップアップを上部ドック＋半透明にして
      テーブル中央と矢印を開ける（target-mode は対象選択の間だけ） */
   $('play-popup').classList.add('target-mode');
@@ -1210,6 +1238,8 @@ function openPassPopup() {
 }
 function renderPassPopup() {
   if (!passStep) return;
+  /* v1.4.1: ステージ遷移のたびにガードを更新する（openPlayTarget と同じ理由） */
+  popupGuard = Date.now();
   const body = $('play-popup-body');
   /* A案のドック＋半透明は対象選択ステージの間だけ（v1.4.0） */
   $('play-popup').classList.toggle('target-mode', passStep.stage === 'target');
@@ -1243,8 +1273,8 @@ function renderPassPopup() {
     let info = '';
     if (passStep.peeked) info = '<div class="play-card-info"><span>中身</span>' + cardFaceHtml(passStep.peeked) + '<span class="play-card-name">' + L.TYPE_NAMES[passStep.peeked] + '</span></div>';
     body.innerHTML = info + declGridHtml(passStep.declared);
-    body.querySelectorAll('[data-decl]').forEach(b => b.addEventListener('pointerdown', e => {
-      e.preventDefault();
+    /* v1.4.1: 回す宣言も click（タップ完了）で受ける（出す操作と同じ理由） */
+    body.querySelectorAll('[data-decl]').forEach(b => b.addEventListener('click', () => {
       passStep.declared = b.dataset.decl; playSe('select');
       passStep.stage = 'target'; renderPassPopup();
     }));
@@ -1531,7 +1561,11 @@ document.addEventListener('DOMContentLoaded', () => {
       ticks.appendChild(ln);
     }
   }
-  $('btn-rules-back').addEventListener('click', () => show(prevScreen === 'screen-rules' ? 'screen-title' : prevScreen));
+  $('btn-rules-back').addEventListener('click', () => {
+    /* v1.4.1: ルール表示中に保留された画面遷移があればそちらへ追随する */
+    if (guestPendingScreen) { const t = guestPendingScreen; guestPendingScreen = null; show(t); render(); return; }
+    show(prevScreen === 'screen-rules' ? 'screen-title' : prevScreen);
+  });
   $('select-timer').addEventListener('change', e => {
     if (!isHost) return;
     saved.timer = parseInt(e.target.value, 10); persist();
