@@ -1,5 +1,5 @@
 'use strict';
-/* ゴキブリポーカー v1.0.1 - PeerJS ホスト権威クライアント */
+/* ゴキブリポーカー v1.0.2 - PeerJS ホスト権威クライアント */
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
