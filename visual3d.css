@@ -1427,3 +1427,66 @@ body.texui #stamp-panel button,body.texui .decl-grid button{background-size:160p
   #play-popup.target-mode .popup-box{width:min(92%,calc(var(--u)*470))}
   .decl-grid button svg{width:calc(var(--u)*17);height:calc(var(--u)*17)}
 }
+
+/* ================= v1.4.2 =================
+   (1) Speech bubbles (plan B, user-chosen): undyed ecru paper with
+       a thick dark outline and a stepped shadow. The card paper is
+       tan (#cfb57f); the bubble paper is paler ecru (#ecdfba tex /
+       #f2e8ce base) and the heavy outline keeps the two apart where
+       a bubble floats over the hand or the table card.
+   (2) Judge calls are colour-coded and slam in: 本当 is amber gold,
+       嘘／ウソ is red-brown, both with a thick dark text outline and
+       a stepped shadow, moving in hard steps (no smooth easing) —
+       in the judge bubble (other players' calls) and in the central
+       reveal word alike. */
+
+/* (1) bubbles: ecru paper + thick outline + stepped shadow */
+#decl-bubble,#judge-bubble,.stamp-bubble{
+  background-color:#f2e8ce;
+  border:calc(var(--u)*4) solid #241305;
+  box-shadow:calc(var(--u)*2) calc(var(--u)*2) 0 #d9c491,calc(var(--u)*4) calc(var(--u)*4) 0 #a68d5c,calc(var(--u)*6) calc(var(--u)*7) 0 rgba(20,10,2,.35);
+}
+body.texui #decl-bubble,body.texui #judge-bubble,body.texui .stamp-bubble{
+  background-image:radial-gradient(circle,#8a6a34 0 2px,#3a2810 3px,transparent 4.6px),var(--tex-paper-ecru);
+  background-size:20px 12px,224px;background-position:50% 1px,0 0;background-repeat:no-repeat,repeat;
+}
+#decl-bubble.tail-up::before,#judge-bubble.tail-up::before,.stamp-bubble.tail-up::before{
+  background:#f2e8ce;border-left:calc(var(--u)*3) solid #241305;border-top:calc(var(--u)*3) solid #241305;
+}
+#decl-bubble.tail-down::after,#judge-bubble.tail-down::after,.stamp-bubble.tail-down::after{
+  background:#f2e8ce;border-right:calc(var(--u)*3) solid #241305;border-bottom:calc(var(--u)*3) solid #241305;
+}
+
+/* (2) judge calls: colour + outline + stepped slam */
+#judge-bubble.call-true #judge-bubble-text{
+  color:#9c7208;-webkit-text-stroke:calc(var(--u)*1.6) #2a1a0c;
+  text-shadow:calc(var(--u)*2) calc(var(--u)*2) 0 rgba(110,69,31,.55);
+}
+#judge-bubble.call-false #judge-bubble-text{
+  color:#9e2b14;-webkit-text-stroke:calc(var(--u)*1.6) #2a1a0c;
+  text-shadow:calc(var(--u)*2) calc(var(--u)*2) 0 rgba(87,26,8,.5);
+}
+#judge-bubble.slam{animation:call-slam .38s steps(10) both}
+@keyframes call-slam{
+  0%{transform:translateX(-50%) rotate(-1.2deg) scale(2.15);opacity:0}
+  30%{transform:translateX(-50%) rotate(-.3deg) scale(.93);opacity:1}
+  52%{transform:translateX(-50%) rotate(-2.2deg) scale(1.06)}
+  74%{transform:translateX(-50%) rotate(-.6deg) scale(.985)}
+  100%{transform:translateX(-50%) rotate(-1.2deg) scale(1)}
+}
+#reveal-word.call-true{
+  color:#eec27a;-webkit-text-stroke:calc(var(--u)*2) #241305;
+  text-shadow:calc(var(--u)*3) calc(var(--u)*3) 0 #6e451f,calc(var(--u)*6) calc(var(--u)*6) 0 rgba(5,2,1,.45);
+}
+#reveal-word.call-false{
+  color:#e2603f;-webkit-text-stroke:calc(var(--u)*2) #241305;
+  text-shadow:calc(var(--u)*3) calc(var(--u)*3) 0 #571a08,calc(var(--u)*6) calc(var(--u)*6) 0 rgba(5,2,1,.45);
+}
+#reveal-word.call-slam{animation:reveal-slam .38s steps(10) both}
+@keyframes reveal-slam{
+  0%{transform:scale(2.3) rotate(-3deg);opacity:0}
+  30%{transform:scale(.93) rotate(1deg);opacity:1}
+  52%{transform:scale(1.07) rotate(-1.4deg)}
+  74%{transform:scale(.99) rotate(.4deg)}
+  100%{transform:scale(1) rotate(0deg)}
+}

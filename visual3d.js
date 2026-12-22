@@ -112,6 +112,10 @@
        beams #6a5138, dark wood #452812 ~ dark wood #5f4630 darkened,
        paper #cfb57f ~ fan paper #a8905e lightened for readability */
     rootStyle.setProperty('--tex-paper', grime(facetTex(64, 4, '#cfb57f', 26, false), { stains: 22, scratches: 12, creases: 3 }));
+    /* v1.4.2: ecru (undyed) paper for the speech bubbles — a paler
+       base than the card paper (#cfb57f) with lighter grime, so a
+       bubble floating over cards reads as a different sheet */
+    rootStyle.setProperty('--tex-paper-ecru', grime(facetTex(64, 4, '#ecdfba', 16, false), { stains: 10, scratches: 6, creases: 2 }));
     rootStyle.setProperty('--tex-wood', grime(facetTex(64, 4, '#6e451f', 24, true), { stains: 14, scratches: 22, knots: true }));
     rootStyle.setProperty('--tex-wood-dark', grime(facetTex(64, 4, '#452812', 22, true), { stains: 13, scratches: 18, knots: true }));
     rootStyle.setProperty('--tex-leather', grime(facetTex(64, 5, '#59371c', 20, false), { stains: 14, scratches: 13, creases: 2, pores: 260 }));
@@ -166,6 +170,12 @@
     return { x: screen.clientWidth * (0.5 + Math.sin(a) * 0.30), y: screen.clientHeight * 0.315 };
   }
   function myAnchor() {
+    /* v1.4.2: anchor to the fan itself. #my-hand is a full-height
+       flex area (its top sits right under the banner), so anchoring
+       to it put my bubbles at the very top of the screen, hidden
+       behind the flow banner — they must rise just above the fan */
+    var fw = document.querySelector('#my-hand .fan-wrap');
+    if (fw) { var fr = relRect(fw); return { x: fr.left + fr.width / 2, y: fr.top }; }
     var mh = $('my-hand');
     if (mh) { var r = relRect(mh); return { x: r.left + r.width / 2, y: r.top }; }
     return { x: screen.clientWidth / 2, y: screen.clientHeight * 0.62 };
@@ -245,6 +255,7 @@
     judgeShownSig = null;
     clearTimeout(judgeBubbleTimer);
     judgeBubble.classList.add('hidden');
+    judgeBubble.classList.remove('slam', 'call-true', 'call-false');
     /* NOTE: the with-call flag lives on body, not on #reveal-overlay:
        the observer below watches #reveal-overlay's class, so touching
        that same class list from the callback would re-fire the observer
@@ -271,10 +282,12 @@
     var callTrue = lr.correct === isTrue; /* judge() sets correct = (isTrue === claimTrue) */
     $('judge-bubble-text').textContent = callTrue ? '本当！' : '嘘！';
     hideBubble(); /* the declaration moment is over; the call speaks now */
-    judgeBubble.classList.remove('hidden', 'pop');
+    judgeBubble.classList.remove('hidden', 'pop', 'slam', 'call-true', 'call-false');
     void judgeBubble.offsetWidth;
     placeAtHead(judgeBubble, idx, others.length);
-    judgeBubble.classList.add('pop');
+    /* v1.4.2: the call slams in (stepped, hard motion) and is
+       colour-coded — amber gold for 本当, red-brown for 嘘 */
+    judgeBubble.classList.add(callTrue ? 'call-true' : 'call-false', 'slam');
     document.body.classList.add('with-call');
     /* stay for the whole reveal (2.5s); hiding is driven by the overlay
        observer below — this timer is only a safety net */

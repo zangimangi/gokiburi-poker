@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.4.1 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.4.1';
+/* ゴキブリポーカー v1.4.2 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.4.2';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -920,10 +920,16 @@ function renderGame() {
       if(v.notice){
         const noticed=v.players.find(p=>p.id===v.notice.playerId);
         $('reveal-card').innerHTML='';
+        $('reveal-word').classList.remove('call-true','call-false','call-slam');
         $('reveal-word').textContent=(noticed?noticed.name:'')+' は出す番で手札がありません';
       }else{
         $('reveal-card').innerHTML=cardFaceHtml(v.lastReveal.card);
-        $('reveal-word').textContent=v.lastReveal.card===v.lastReveal.declared?'本当！':'ウソ！';
+        /* v1.4.2: 判定結果の言葉（本当！／ウソ！）を色分けし（本当=琥珀金、
+           ウソ=赤茶）、叩きつけるステップアニメーションで表示する */
+        const rw=$('reveal-word'); const wasTrue=v.lastReveal.card===v.lastReveal.declared;
+        rw.textContent=wasTrue?'本当！':'ウソ！';
+        rw.classList.remove('call-true','call-false','call-slam'); void rw.offsetWidth;
+        rw.classList.add(wasTrue?'call-true':'call-false','call-slam');
       }
     }
   }else{ov.classList.add('hidden');renderGame._revealKey=null;}
