@@ -622,11 +622,17 @@ body.texui #btn-leave-game,body.texui #btn-set-leave{
 }
 #settings-panel .btn{min-width:calc(var(--u)*120);text-align:center}
 
-@media (max-width:700px){
+/* スマホ横画面の判定（v1.3.3で見直し）: 従来は max-width:700px だけだった
+   ため、横画面の幅が 844px 等と広い近年のスマホでは「スマホ版」の条件に
+   入らず、設定タブ集約やスタンプレーンが実機で効いていなかった。
+   タッチ端末（pointer:coarse）かつ画面の高さがスマホ横画面の範囲
+   （540px以下）なら幅によらずスマホ扱いにする。PC（マウス操作・
+   高さのある画面）は従来どおり対象外 */
+@media (max-width:700px), (pointer:coarse) and (max-height:540px){
   /* スマホ版: 右上クラスタは隠し、スタンプ以外のボタンは設定タブへ集約 */
   #game-top-right{display:none}
   #btn-settings{
-    display:block;position:absolute;
+    display:flex;position:absolute;
     top:calc(var(--u)*8 + env(safe-area-inset-top,0px));right:calc(var(--u)*10 + env(safe-area-inset-right,0px));z-index:56;
   }
   /* 手札をもっと下げる（v1.3.1で 13u、v1.3.2でユーザーの「もっと下でいい」を受けて 24u に拡大） */
@@ -650,8 +656,11 @@ body.texui #btn-leave-game,body.texui #btn-set-leave{
    - PC版のカードサイズを現行の2.2倍にする（--card-scale と下記の寸法上書き。
      手札ファンは app.js が --card-scale / --fan-overlap を読んで計算する） */
 :root{--card-scale:1;--fan-overlap:-0.34}
-@media (max-width:700px){
-  #bottom-row{margin-left:calc(var(--u)*44)}
+/* スタンプレーンの確保もスマホ横画面の判定に統一する（v1.3.3、項目8:
+   幅広スマホで三角が自分の場と被る事象の根本原因は項目5と同じ条件漏れ） */
+@media (max-width:700px), (pointer:coarse) and (max-height:540px){
+  /* 右にも同じ余白を取り、下段そのものを画面中央に置く（項目9の下準備） */
+  #bottom-row{margin-left:calc(var(--u)*44);margin-right:calc(var(--u)*44)}
   #stamp-toggle{
     width:calc(var(--u)*40);min-height:calc(var(--u)*76);
     font-size:calc(var(--u)*17);
@@ -673,4 +682,89 @@ body.texui #btn-leave-game,body.texui #btn-set-leave{
   #front-popup .front-row2 .mini-card + .mini-card{margin-left:calc(var(--u)*-37)}
   .front-card .front-face{width:calc(var(--u)*106);height:calc(var(--u)*132)}
   .front-card .front-face svg{width:calc(var(--u)*66);height:calc(var(--u)*66)}
+}
+
+/* ---- v1.3.3 ----
+   (1) face-down cards lie flat on the tabletop. The card in transit in
+   the flow row used to stand upright showing only its back; it now lies
+   face-down with the same tilt and contact shadow as the played card
+   (#table-card .table-back, v1.2.3), so every face-down card on the
+   table reads as a card lying on the desk. The peeked state (only the
+   player who looked sees it) lifts the near edge toward the viewer
+   instead of twisting a standing card. The slide-in travel animation
+   lives on #flow-card itself and is untouched. */
+#flow-card .cardback{
+  transform:perspective(520px) rotateX(48deg) rotate(-3deg);
+  box-shadow:inset 0 0 0 2px rgba(255,246,214,.35),inset 0 0 calc(var(--u)*10) rgba(122,84,28,.38),0 16px 20px rgba(0,0,0,.55);
+}
+#flow-card .cardback.peeked{
+  transform:perspective(520px) rotateX(33deg) rotateY(-12deg) rotate(-5deg);
+}
+/* (2) my remaining hand count sits at the bottom of my front board.
+   The board becomes a flex column so the count is pinned to the bottom
+   edge (margin-top:auto) while the taken-card rows stack from the top. */
+#my-front{display:flex;flex-direction:column}
+#my-front .my-hand-count{
+  margin-top:auto;padding-top:calc(var(--u)*4);
+  border-top:2px solid rgba(216,164,90,.35);
+  color:#e8c877;font-weight:700;font-size:max(11px,calc(var(--u)*12));
+  text-shadow:0 1px 2px rgba(0,0,0,.85);white-space:nowrap;
+}
+/* (3) seat name panels: the nailed wooden tag is replaced by a thin
+   translucent black panel floating above the figure's head. The seat
+   zone is centred on the projected head, so a small margin-top puts
+   the label over the head instead of under the chin (the chips row it
+   used to collide with was removed in v1.3.0). Text is a little
+   lighter and thinner than before, kept readable over bright and
+   dark parts of the scene by the dark translucent backing plus the
+   text shadow. The turn emphasis (player-colour fill, scale, glow)
+   is unchanged. */
+.seat-name{
+  margin-top:calc(var(--u)*24);
+  background:rgba(0,0,0,.42);
+  border:1px solid rgba(255,255,255,.14);
+  border-bottom:2px solid var(--pc,#888);
+  border-radius:3px;
+  box-shadow:0 2px 6px rgba(0,0,0,.35);
+  color:rgba(255,240,205,.92);font-weight:600;
+  text-shadow:0 1px 2px rgba(0,0,0,.95);
+}
+body.texui .seat-name{background-image:none}
+.seat-name.turn{
+  background:var(--pc,#888);color:#fff;
+  box-shadow:0 0 10px 2px rgba(255,170,60,.55);
+}
+/* (7) the top-right vertical menu is all square icon buttons: the
+   settings button itself and the four menu entries (rules / history /
+   CPU pause "II" / leave). Meaning is carried by the icon, with the
+   name kept in title / aria-label / sr-only text. The wooden .btn
+   material is unchanged. */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+#btn-settings{
+  width:calc(var(--u)*46);height:calc(var(--u)*46);min-height:0;padding:0;
+  align-items:center;justify-content:center;
+}
+#settings-panel .btn{
+  width:calc(var(--u)*46);height:calc(var(--u)*46);min-width:0;padding:0;
+  display:flex;align-items:center;justify-content:center;
+}
+#btn-settings svg,#settings-panel .btn svg{width:calc(var(--u)*23);height:calc(var(--u)*23);display:block}
+#btn-set-pause .pause-glyph{font-weight:900;font-size:calc(var(--u)*15);letter-spacing:.1em;line-height:1}
+#btn-set-pause.paused{background:linear-gradient(#b17a42,#91602e);border-color:#e0c18a}
+/* (9) centre the hand fan on the screen. The fan is centred inside
+   the hand box, but the box itself sits right of screen centre
+   because the front board (18% wide, 15% on PC) occupies the left.
+   A matching right padding on the bottom row makes the hand box
+   symmetric, so the fan lands on the screen centre. The phone stamp
+   lane is mirrored with a right margin above for the same reason.
+   (0.18/1.18 ≒ 15.3%, 0.15/1.15 ≒ 13%, plus half the flex gap.) */
+#bottom-row{padding-right:calc(15.3% + var(--u)*7)}
+@media (min-width:1000px){
+  #bottom-row{padding-right:calc(13% + var(--u)*7)}
+}
+/* on phones the lane margins (44u each side) enter the same equation
+   and shift the balance by about -14u (measured: fan centre was 8px
+   left of screen centre at both 667 and 844 widths) */
+@media (max-width:700px), (pointer:coarse) and (max-height:540px){
+  #bottom-row{padding-right:calc(15.3% - var(--u)*7)}
 }

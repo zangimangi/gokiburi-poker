@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.3.2 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.3.2';
+/* ゴキブリポーカー v1.3.3 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.3.3';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -406,12 +406,12 @@ const cpus = {}; // id -> {id, name, conn, view, pendingKey, actedKey, timer}
 let devPaused = false;
 function toggleCpuPause() {
   devPaused = !devPaused;
-  /* 右上クラスタのボタンは「II」表記のまま、状態は見た目（paused）と
-     title で示す。設定タブ内のボタンは従来どおり文言で示す */
+  /* 両ボタンとも「II」表記のまま、状態は見た目（paused）と title で示す
+     （v1.3.3 で設定タブ内のボタンもアイコン化したため文言は入れ替えない） */
   const b = $('btn-cpu-pause');
   if (b) { b.classList.toggle('paused', devPaused); b.title = devPaused ? 'CPU再開' : 'CPU一時停止'; }
   const sb = $('btn-set-pause');
-  if (sb) sb.textContent = devPaused ? 'CPU再開' : 'CPU一時停止';
+  if (sb) { sb.classList.toggle('paused', devPaused); sb.title = devPaused ? 'CPU再開' : 'CPU一時停止'; }
   document.body.classList.toggle('cpu-paused', devPaused);
   if (devPaused) {
     Object.values(cpus).forEach(c => {
@@ -867,8 +867,12 @@ function renderGame() {
     flow.querySelector('.decl').textContent = '「' + L.TYPE_NAMES[v.current.declared] + '」';
     fc.innerHTML = '<div class="cardback' + (sel.peeked ? ' peeked' : '') + '"></div>';
   } else if (v.gamePhase === 'play') {
-    const st = v.players.find(p => p.id === v.starterId);
-    flow.textContent = (st ? st.name : '') + ' がカードを出す番です';
+    /* ターン告知（「〜がカードを出す番です」）は出さない（v1.3.3）。
+       v1.3.2 でターンバナーを撤去したが、流れ表示側にも告知文言が
+       残っていたため、play フェーズの流れ表示は空にする。宣言・結果の
+       流れ表示（宣言／公開結果／手札なしの経緯）は情報として残す。
+       誰の番かは席名ラベルの強調（.seat-name.turn）で示す */
+    flow.textContent = '';
   } else flow.textContent = '';
   }
   if (activeKey && activeKey !== renderGame._slideKey) { fc.classList.remove('slide-in'); void fc.offsetWidth; fc.classList.add('slide-in'); playSe('pass'); }
@@ -907,10 +911,13 @@ function renderGame() {
   const mf = $('my-front');
   const myStamp = v.stamps && v.stamps[v.myId];
   const myStampActive = myStamp && myStamp.until > Date.now();
-  const myFrontSig = v.myFront.join(',') + '|stamp:' + (myStampActive ? myStamp.idx : '-');
+  const myFrontSig = v.myFront.join(',') + '|stamp:' + (myStampActive ? myStamp.idx : '-') + '|hand:' + v.myHand.length;
   if (regionChanged('myfront', myFrontSig)) {
     let fh = '<h4>自分の場（' + v.myFront.length + '枚）</h4>';
     fh += v.myFront.length === 0 ? '<div>まだありません</div>' : frontRowsHtml(v.myFront);
+    /* 自分の手札の残り枚数は自分の場の下部に常時表示する（v1.3.3）。
+       枚数が変わるたびに再描画されるよう署名にも手札枚数を含めている */
+    fh += '<div class="my-hand-count">手札 あと ' + v.myHand.length + '枚</div>';
     mf.innerHTML = fh;
     /* 自分のスタンプも visual3d.js が吹き出しで表示する */
   }
