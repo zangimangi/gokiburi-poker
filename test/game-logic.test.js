@@ -100,6 +100,8 @@ test('敗北条件1: 同種4枚', () => {
   L.judge(s, 'p1', false); // p1 が「嘘」と正解 → 出し手 p0 が置く
   assert.strictEqual(s.loser, 'p0');
   assert.strictEqual(s.loseReason, 'four');
+  assert.strictEqual(s.phase, 'reveal');
+  L.advanceAfterReveal(s);
   assert.strictEqual(s.phase, 'over');
 });
 
@@ -120,6 +122,9 @@ test('敗北条件3: 出す番で手札0枚', () => {
   L.advanceAfterReveal(s);
   assert.strictEqual(s.loser, 'p1');
   assert.strictEqual(s.loseReason, 'nohand');
+  assert.strictEqual(s.phase, 'reveal');
+  assert.strictEqual(s.notice.kind, 'nohand');
+  L.advanceAfterReveal(s);
   assert.strictEqual(s.phase, 'over');
 });
 

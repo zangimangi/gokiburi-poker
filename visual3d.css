@@ -69,14 +69,13 @@ body.texui .stamp-bubble{background-image:var(--tex-paper);background-size:140px
 
 /* ---- v1.2.2: readability pass — separate UI from the 3D background ---- */
 body.has3d #flow-text{background:rgba(9,5,2,.60);border-radius:4px;padding:calc(var(--u)*2) calc(var(--u)*9);text-shadow:0 1px 3px rgba(0,0,0,.9)}
-#action-panel .panel-label{text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 8px rgba(0,0,0,.55)}
 #my-hand h4{text-shadow:0 1px 3px rgba(0,0,0,.9)}
 #timer-text{text-shadow:0 1px 3px rgba(0,0,0,.95)}
 /* my front: small named cards (same card faces as the hand) */
 .front-cards{display:flex;flex-wrap:wrap;gap:calc(var(--u)*5);padding-top:calc(var(--u)*2)}
 .front-card{position:relative;flex:none}
-.front-card .front-face{width:calc(var(--u)*40);height:calc(var(--u)*50)}
-.front-card .front-face svg{width:calc(var(--u)*25);height:calc(var(--u)*25)}
+.front-card .front-face{width:calc(var(--u)*48);height:calc(var(--u)*60)}
+.front-card .front-face svg{width:calc(var(--u)*30);height:calc(var(--u)*30)}
 .front-card .front-face .cband span{font-size:8px;white-space:nowrap}
 .front-card.is-danger .front-face{box-shadow:0 0 0 2px #a4161a,0 3px 6px rgba(0,0,0,.4)}
 .front-card .stack-badge{top:calc(var(--u)*-6);right:calc(var(--u)*-6);min-width:calc(var(--u)*20);height:calc(var(--u)*20);line-height:calc(var(--u)*16);font-size:max(10px,calc(var(--u)*11))}
@@ -106,7 +105,7 @@ body.cpu-paused #btn-cpu-pause{background:linear-gradient(#b03a2e,#8e2f24);color
 .fan-card:hover{z-index:42!important}
 .fan-lift{position:relative;transition:transform .13s ease-out}
 .fan-layer{position:absolute;left:0;top:0;transform:translate(var(--lx,0px),var(--ly,0px)) rotate(var(--lr,0deg))}
-.fan-card .fan-face{box-shadow:0 4px 8px rgba(0,0,0,.45)}
+.fan-card .fan-face{width:calc(var(--u)*62);height:calc(var(--u)*84);box-shadow:0 4px 8px rgba(0,0,0,.45)}
 .fan-card .fan-face svg{width:62%;height:auto}
 .fan-card:hover .fan-lift{transform:translateY(calc(var(--u)*-9))}
 .fan-card.selected .fan-lift{transform:translateY(calc(var(--u)*-13))}
@@ -119,9 +118,9 @@ body.cpu-paused #btn-cpu-pause{background:linear-gradient(#b03a2e,#8e2f24);color
 .front-row2{display:flex;align-items:center;gap:calc(var(--u)*5)}
 .front-row2 .overlap{display:inline-flex;flex:none}
 .front-row2 .mini-card{display:block;line-height:0}
-.front-row2 .mini-card + .mini-card{margin-left:calc(var(--u)*-17)}
-.front-row2 .front-face{width:calc(var(--u)*24);height:calc(var(--u)*30)}
-.front-row2 .front-face svg{width:calc(var(--u)*15);height:calc(var(--u)*15)}
+.front-row2 .mini-card + .mini-card{margin-left:calc(var(--u)*-21)}
+.front-row2 .front-face{width:calc(var(--u)*30);height:calc(var(--u)*38)}
+.front-row2 .front-face svg{width:calc(var(--u)*19);height:calc(var(--u)*19)}
 .front-row2 .front-face .cband{display:none}
 .front-row2 .fr-name{font-weight:700;white-space:nowrap}
 .front-row2 .fr-count{font-weight:800}
@@ -145,8 +144,8 @@ body.texui #stamp-panel{background-image:var(--tex-paper);background-size:170px;
    the player (first person), tilted back with perspective + shadow */
 #table-card{position:absolute;left:50%;top:85%;z-index:45;transform:translate(-50%,-50%);pointer-events:none;animation:tableplace .22s ease-out}
 @keyframes tableplace{from{transform:translate(-50%,-85%);opacity:.3}to{transform:translate(-50%,-50%);opacity:1}}
-#table-card .table-face,#table-card .table-back{width:calc(var(--u)*58);height:calc(var(--u)*76);transform:perspective(520px) rotateX(48deg) rotate(-3deg);box-shadow:0 16px 20px rgba(0,0,0,.55)}
-#table-card .table-face svg{width:calc(var(--u)*36);height:calc(var(--u)*36)}
+#table-card .table-face,#table-card .table-back{width:calc(var(--u)*70);height:calc(var(--u)*92);transform:perspective(520px) rotateX(48deg) rotate(-3deg);box-shadow:0 16px 20px rgba(0,0,0,.55)}
+#table-card .table-face svg{width:calc(var(--u)*44);height:calc(var(--u)*44)}
 /* target-selection arrow: thick orange-red dashed arrow crawling over
    the table to the targeted seat. Distinct from the thin gold chain
    arrows (history) in color, weight, animation and timing. */

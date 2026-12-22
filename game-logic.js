@@ -67,7 +67,9 @@
       loser: null,          // player id
       loseReason: null,     // 'four' | 'eight' | 'nohand'
       lastReveal: null,     // {card, placedTo, correct|null}
-      nextStarter: null
+      nextStarter: null,
+      overAfterReveal: false,
+      notice: null
     };
     // 出す番で手札0枚なら敗北（初期配布では起きないが状態遷移として担保）
     if (players[starter].hand.length === 0) {
@@ -128,10 +130,12 @@
     state.current = null;
     const reason = loseReasonFor(target);
     if (reason) {
-      state.loser = placedToId; state.loseReason = reason; state.phase = 'over';
+      state.loser = placedToId; state.loseReason = reason; state.phase = 'reveal';
+      state.overAfterReveal = true;
       state.nextStarter = null;
     } else {
       state.phase = 'reveal';
+      state.overAfterReveal = false;
       state.nextStarter = placedToId;
     }
     return state;
@@ -140,12 +144,20 @@
   // 公開表示が終わったら次へ。次の出し手が手札0枚なら敗北
   function advanceAfterReveal(state) {
     if (state.phase !== 'reveal') return state;
+    if (state.overAfterReveal) {
+      state.phase = 'over';
+      state.overAfterReveal = false;
+      state.notice = null;
+      return state;
+    }
     const nextId = state.nextStarter;
     const next = playerOf(state, nextId);
     state.starterIndex = state.players.indexOf(next);
     state.nextStarter = null;
     if (next.hand.length === 0) {
-      state.loser = nextId; state.loseReason = 'nohand'; state.phase = 'over';
+      state.loser = nextId; state.loseReason = 'nohand';
+      state.notice = { kind: 'nohand', playerId: nextId };
+      state.overAfterReveal = true;
     } else {
       state.phase = 'play';
     }

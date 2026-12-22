@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.2.3 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.2.3';
+/* ゴキブリポーカー v1.2.4 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.2.4';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -148,6 +148,7 @@ function hostMakeView(forId) {
   base.loser = g.loser;
   base.loseReason = g.loseReason;
   base.lastReveal = g.lastReveal;
+  base.notice = g.notice || null;
   if (g.current) {
     base.current = {
       from: g.current.from, to: g.current.to, declared: g.current.declared,
@@ -817,10 +818,14 @@ function renderGame() {
   const flowSig = [v.gamePhase,
     v.current ? [v.current.from, v.current.to, v.current.declared, (v.current.actors || []).length].join('>') : '',
     v.lastReveal ? [v.lastReveal.card, v.lastReveal.placedTo].join('>') : '',
+    v.notice ? [v.notice.kind, v.notice.playerId].join('>') : '',
     v.starterId || '', sel.peeked || ''].join('|');
   if (regionChanged('flow', flowSig)) {
   fc.innerHTML = '';
-  if (v.gamePhase === 'reveal' && v.lastReveal) {
+  if (v.gamePhase === 'reveal' && v.notice) {
+    const noticed = v.players.find(p => p.id === v.notice.playerId);
+    flow.textContent = (noticed ? noticed.name : '') + ' は出す番ですが、手札が1枚もありません';
+  } else if (v.gamePhase === 'reveal' && v.lastReveal) {
     const placed = v.players.find(p => p.id === v.lastReveal.placedTo);
     flow.innerHTML = '正体は <span class="decl"></span> でした。' + (placed ? placed.name : '') + ' が引き取りました';
     flow.querySelector('.decl').textContent = L.TYPE_NAMES[v.lastReveal.card];
@@ -841,12 +846,22 @@ function renderGame() {
   if (activeKey && activeKey !== renderGame._slideKey) { fc.classList.remove('slide-in'); void fc.offsetWidth; fc.classList.add('slide-in'); playSe('pass'); }
   renderGame._slideKey=activeKey;
   const ov=$('reveal-overlay');
-  if(v.gamePhase==='reveal'&&v.lastReveal){
+  if(v.gamePhase==='reveal'&&(v.notice||v.lastReveal)){
     ov.classList.remove('hidden');
     /* 公開カードは公開内容が変わった時だけ作り直す。再描画のたびに innerHTML を
        差し替えると flip-in アニメーションが再起動して点滅して見えるため。 */
-    const rk=v.lastReveal.card+'>'+v.lastReveal.declared;
-    if(renderGame._revealKey!==rk){renderGame._revealKey=rk;$('reveal-card').innerHTML=cardFaceHtml(v.lastReveal.card);$('reveal-word').textContent=v.lastReveal.card===v.lastReveal.declared?'本当！':'ウソ！';}
+    const rk=v.notice ? 'notice>'+v.notice.kind+'>'+v.notice.playerId : 'reveal>'+v.lastReveal.card+'>'+v.lastReveal.declared;
+    if(renderGame._revealKey!==rk){
+      renderGame._revealKey=rk;
+      if(v.notice){
+        const noticed=v.players.find(p=>p.id===v.notice.playerId);
+        $('reveal-card').innerHTML='';
+        $('reveal-word').textContent=(noticed?noticed.name:'')+' は出す番で手札がありません';
+      }else{
+        $('reveal-card').innerHTML=cardFaceHtml(v.lastReveal.card);
+        $('reveal-word').textContent=v.lastReveal.card===v.lastReveal.declared?'本当！':'ウソ！';
+      }
+    }
   }else{ov.classList.add('hidden');renderGame._revealKey=null;}
   const bar=$('timer-bar'),fill=$('timer-bar-fill'),tt=$('timer-text'),showTimer=v.reconnectLeft==null&&v.timerSec>0&&(v.gamePhase==='play'||v.gamePhase==='decide');
   bar.classList.toggle('hidden',!showTimer); if(showTimer){fill.style.width=(v.timeLeft/v.timerSec*100)+'%';fill.classList.toggle('low',v.timeLeft<=10);tt.textContent=v.timeLeft<=10?v.timeLeft+'秒':'';}else tt.textContent='';
@@ -875,7 +890,7 @@ function renderGame() {
   const k = Math.max(1, fanTypes.length);
   const uS = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 1;
   const availW = Math.max(140, mh.clientWidth - 10);
-  const cw = Math.max(34, Math.min(Math.floor(58 * uS), Math.floor(availW / k * 1.5)));
+  const cw = Math.max(34, Math.min(Math.floor(70 * uS), Math.floor(availW / k * 1.5)));
   const ch = Math.round(cw * 76 / 58);
   const spread = Math.min(48, k * 8);
   let hh = '<h4>自分の手札（' + v.myHand.length + '枚）</h4><div class="fan-wrap held-fan" style="--cw:' + cw + 'px">';
@@ -900,7 +915,7 @@ function renderGame() {
     openPlayDeclare(el.dataset.type);
   }));
   }
-  renderActionPanel();
+  $('btn-open-judge').classList.toggle('hidden', !(isMyDecideTurn() && !judgeOpen));
   renderJudgePopup();
   renderStamps();
   /* CPU一時停止ボタンは開発者モード＋ホスト＋CPU在席のときだけ出す */
@@ -1106,31 +1121,6 @@ function declGridHtml(selected) {
   return h + '</div>';
 }
 
-function renderActionPanel() {
-  const ap = $('action-panel');
-  const v = view;
-  if (!v) { ap.innerHTML = ''; return; }
-  /* 差分化: 状態が変わらない再描画ではボタン類を作り直さない。
-     ボタンの反応も click ではなく pointerdown で受ける（項目1の対策） */
-  let apSig;
-  if (isMyPlayTurn()) apSig = 'play-label';
-  else if (isMyDecideTurn()) apSig = 'decide|' + (v.current.canPass ? 1 : 0) + '|' + (judgeOpen ? 1 : 0);
-  else apSig = 'idle|' + v.gamePhase;
-  if (!regionChanged('action', apSig)) return;
-  if (isMyPlayTurn()) {
-    ap.innerHTML = '<div class="panel-label">手札からカードを選んでください</div>';
-    return;
-  }
-  if (isMyDecideTurn()) {
-    /* 判定はポップアップで行う。閉じている間はここから開き直せる */
-    ap.innerHTML = '<div class="panel-label">宣言は本当か嘘か、または回す</div>' +
-      '<button id="act-open-judge" class="btn primary">' + (judgeOpen ? '判定を表示中' : '判定する') + '</button>';
-    $('act-open-judge').addEventListener('pointerdown', () => { judgeOpen = true; renderJudgePopup(); renderGame(); });
-    return;
-  }
-  ap.innerHTML = '<div class="panel-label">' + (v.gamePhase === 'reveal' ? '公開中…' : '他のプレイヤーの番です') + '</div>';
-}
-
 function onPeekResult(msg) {
   sel.peeked = msg.card;
   if (passStep && passStep.stage === 'peeking') {
@@ -1266,8 +1256,9 @@ document.addEventListener('DOMContentLoaded', () => {
   $('front-popup').addEventListener('click', e => { if (e.target === $('front-popup') && Date.now() - popupGuard > 400) $('front-popup').classList.add('hidden'); });
   $('play-popup-close').addEventListener('click', () => { $('play-popup').classList.add('hidden'); passStep = null; resetSel(); if (window.__aimOff) window.__aimOff(); if (isMyDecideTurn()) judgeOpen = true; renderGame(); });
   $('play-popup').addEventListener('click', e => { if (e.target === $('play-popup') && Date.now() - popupGuard > 400) { $('play-popup').classList.add('hidden'); passStep = null; resetSel(); if (window.__aimOff) window.__aimOff(); if (isMyDecideTurn()) judgeOpen = true; renderGame(); } });
-  /* 判定ポップアップは自由に閉じられる（判定は操作パネルから開き直す） */
+  /* 判定ポップアップは自由に閉じられる（判定はフローティングボタンから開き直す） */
   $('judge-popup-close').addEventListener('click', () => { judgeOpen = false; $('judge-popup').classList.add('hidden'); renderGame(); });
+  $('btn-open-judge').addEventListener('pointerdown', () => { judgeOpen = true; renderJudgePopup(); renderGame(); });
   $('btn-leave-confirm').addEventListener('click', doLeave);
   $('btn-leave-cancel').addEventListener('click', () => $('leave-popup').classList.add('hidden'));
   $('leave-popup').addEventListener('click', e => { if (e.target === $('leave-popup') && Date.now() - popupGuard > 400) $('leave-popup').classList.add('hidden'); });
