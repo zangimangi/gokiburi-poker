@@ -13,10 +13,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=1.3.0">
-<link rel="stylesheet" href="visual3d.css?v=1.3.0">
+<link rel="stylesheet" href="style.css?v=1.3.1">
+<link rel="stylesheet" href="visual3d.css?v=1.3.1">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="game-logic.js?v=1.3.0"></script>
+<script src="game-logic.js?v=1.3.1"></script>
 </head>
 <body>
 
@@ -34,7 +34,7 @@
 <section id="screen-title" class="screen active">
   <div class="title-wrap">
     <div class="signboard title-sign"><div id="title-emblem" aria-hidden="true"></div><h1>ゴキブリポーカー</h1></div>
-    <p class="version">v1.3.0</p>
+    <p class="version">v1.3.1</p>
     <div class="title-form wood-panel">
       <label>名前 <input id="input-name" type="text" maxlength="10" placeholder="名前"></label>
       <div class="title-actions">
@@ -128,7 +128,20 @@
     <div id="my-front"></div>
     <div id="my-hand"></div>
   </div>
-  <div id="stamp-bar"></div>
+  <button id="stamp-toggle" aria-expanded="false" title="スタンプ">▶</button>
+  <div id="stamp-bar" class="hidden"><div id="stamp-panel"></div></div>
+  <div id="game-top-right">
+    <button id="btn-cpu-pause" class="btn small hidden" title="CPU一時停止">II</button>
+    <button id="btn-history" class="btn small">履歴</button>
+    <button id="btn-leave-game" class="btn small danger-btn">退室</button>
+  </div>
+  <button id="btn-settings" class="btn small">設定</button>
+  <div id="settings-panel" class="wood-panel hidden">
+    <button id="btn-set-rules" class="btn">ルール</button>
+    <button id="btn-set-history" class="btn">履歴</button>
+    <button id="btn-set-pause" class="btn hidden">CPU一時停止</button>
+    <button id="btn-set-leave" class="btn danger-btn">退室</button>
+  </div>
   <div id="decl-overlay" class="big-overlay hidden"><div class="decl-sign"><span id="decl-big"></span></div></div>
   <div id="reveal-overlay" class="big-overlay hidden"><div id="reveal-card"></div><div id="reveal-word"></div></div>
   <div id="front-popup" class="popup-overlay hidden"><div class="popup-box wood-panel"><p id="front-popup-title"></p><div id="front-popup-body"></div><button id="front-popup-close" class="btn">閉じる</button></div></div>
@@ -201,9 +214,9 @@
   </div>
 </div>
 
-<script src="app.js?v=1.3.0"></script>
-<script src="vendor/three.min.js?v=1.3.0"></script>
-<script src="scene3d.js?v=1.3.0"></script>
-<script src="visual3d.js?v=1.3.0"></script>
+<script src="app.js?v=1.3.1"></script>
+<script src="vendor/three.min.js?v=1.3.1"></script>
+<script src="scene3d.js?v=1.3.1"></script>
+<script src="visual3d.js?v=1.3.1"></script>
 </body>
 </html>

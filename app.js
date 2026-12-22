@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.3.0 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.3.0';
+/* ゴキブリポーカー v1.3.1 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.3.1';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -80,9 +80,16 @@ let playStep = { card: null, declared: null };
 function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   if (id !== 'screen-rules') prevScreen = id;
-  /* ルールへの導線は全画面共通で右上角に固定（ルール画面自体では隠す） */
+  /* ルールへの導線は全画面共通で右上角に固定（ルール画面自体では隠す）。
+     ゲーム画面では右上クラスタ（II・履歴・退室）の右端に並べるため、
+     ボタンのノード自体をクラスタへ移し、他画面では元の位置へ戻す */
   const rg = $('btn-rules-global');
-  if (rg) rg.classList.toggle('hidden', id === 'screen-rules');
+  if (rg) {
+    rg.classList.toggle('hidden', id === 'screen-rules');
+    const cluster = $('game-top-right');
+    if (id === 'screen-game' && cluster && rg.parentNode !== cluster) cluster.appendChild(rg);
+    else if (id !== 'screen-game' && rg.parentNode !== document.body) document.body.insertBefore(rg, $('screen-title'));
+  }
 }
 
 /* ---------- ネットワーク状態 ---------- */
@@ -399,8 +406,12 @@ const cpus = {}; // id -> {id, name, conn, view, pendingKey, actedKey, timer}
 let devPaused = false;
 function toggleCpuPause() {
   devPaused = !devPaused;
+  /* 右上クラスタのボタンは「II」表記のまま、状態は見た目（paused）と
+     title で示す。設定タブ内のボタンは従来どおり文言で示す */
   const b = $('btn-cpu-pause');
-  if (b) b.textContent = devPaused ? 'CPU再開' : 'CPU一時停止';
+  if (b) { b.classList.toggle('paused', devPaused); b.title = devPaused ? 'CPU再開' : 'CPU一時停止'; }
+  const sb = $('btn-set-pause');
+  if (sb) sb.textContent = devPaused ? 'CPU再開' : 'CPU一時停止';
   document.body.classList.toggle('cpu-paused', devPaused);
   if (devPaused) {
     Object.values(cpus).forEach(c => {
@@ -968,9 +979,13 @@ function renderGame() {
   }
   /* 履歴ポップアップを開いている間は最新の履歴に追随する */
   if (!$('history-popup').classList.contains('hidden')) renderHistory();
-  /* CPU一時停止ボタンは開発者モード＋ホスト＋CPU在席のときだけ出す */
+  /* CPU一時停止ボタンは開発者モード＋ホスト＋CPU在席のときだけ出す
+     （右上クラスタの II と、スマホ版設定タブ内のボタンの両方） */
+  const cpuPauseShow = devMode && isHost && Object.keys(cpus).length > 0;
   const cpb = $('btn-cpu-pause');
-  if (cpb) cpb.classList.toggle('hidden', !(devMode && isHost && Object.keys(cpus).length > 0));
+  if (cpb) cpb.classList.toggle('hidden', !cpuPauseShow);
+  const spb = $('btn-set-pause');
+  if (spb) spb.classList.toggle('hidden', !cpuPauseShow);
   /* 切断待ち */
   const wo = $('wait-overlay');
   if (v.reconnectLeft != null) {
@@ -1003,7 +1018,7 @@ function openFront(player) {
 /* ---------- ターン履歴（公開済みイベントのみ） ----------
    ホストが宣言・回し・判定・引き取り等の公開イベントだけで構築した
    記録（view.history / view.pendingTurn）をターン単位で表示する。
-   常時表示はせず、スタンプバーの「履歴」ボタンからポップアップで開く。
+   常時表示はせず、右上の「履歴」ボタン（スマホ版は設定タブ内）からポップアップで開く。
    他人の手札や未公開のカードの中身は履歴にも含まれない。 */
 function histName(id) {
   const p = view && view.players ? view.players.find(x => x.id === id) : null;
@@ -1235,36 +1250,29 @@ function onPeekResult(msg) {
 }
 
 let stampCooldownUntil = 0;
+/* スタンプパネルは左側の右向き三角（#stamp-toggle）を押したときだけ、
+   左端からスライドして出てくる。送信すると自動で閉じる（従来どおり） */
+function setStampPanel(open) {
+  const bar = $('stamp-bar'), tog = $('stamp-toggle');
+  if (!bar || !tog) return;
+  bar.classList.toggle('hidden', !open);
+  tog.setAttribute('aria-expanded', open ? 'true' : 'false');
+  tog.textContent = open ? '◀' : '▶';
+}
 function renderStamps() {
-  const bar = $('stamp-bar');
-  if (bar.dataset.built) return;
-  bar.dataset.built = '1';
-  /* スタンプは常時表示せず、下部のタブを押したときだけパネルを展開する */
-  bar.innerHTML = '<button id="stamp-tab" class="stamp-tab" aria-expanded="false">スタンプ ▸</button>' +
-    '<div id="stamp-panel" class="hidden">' + STAMP_ART.map((s, i) => '<button data-stamp="' + i + '">' + s + '<span class="stamp-name">' + STAMP_LABELS[i] + '</span></button>').join('') + '</div>' +
-    '<button id="btn-history" class="btn small">履歴</button>' +
-    '<button id="btn-cpu-pause" class="btn small hidden">CPU一時停止</button>' +
-    '<button id="btn-leave-game" class="btn small leave-btn">退室</button>';
-  $('btn-history').addEventListener('click', openHistory);
-  const tab = $('stamp-tab'), panel = $('stamp-panel');
-  const setStampPanel = open => {
-    panel.classList.toggle('hidden', !open);
-    tab.setAttribute('aria-expanded', open ? 'true' : 'false');
-    tab.textContent = open ? 'スタンプ ▾' : 'スタンプ ▸';
-  };
-  tab.addEventListener('click', () => setStampPanel(panel.classList.contains('hidden')));
-  $('btn-cpu-pause').addEventListener('click', toggleCpuPause);
-  bar.querySelectorAll('[data-stamp]').forEach(b => b.addEventListener('click', () => {
+  const panel = $('stamp-panel');
+  if (!panel || panel.dataset.built) return;
+  panel.dataset.built = '1';
+  panel.innerHTML = STAMP_ART.map((s, i) => '<button data-stamp="' + i + '">' + s + '<span class="stamp-name">' + STAMP_LABELS[i] + '</span></button>').join('');
+  panel.querySelectorAll('[data-stamp]').forEach(b => b.addEventListener('click', () => {
     const now = Date.now();
     if (now < stampCooldownUntil) return;
     stampCooldownUntil = now + 3000;
     sendStamp(parseInt(b.getAttribute('data-stamp'), 10));
     setStampPanel(false);
-    bar.querySelectorAll('[data-stamp]').forEach(x => { x.disabled = true; });
-    setTimeout(() => bar.querySelectorAll('[data-stamp]').forEach(x => { x.disabled = false; }), 3000);
+    panel.querySelectorAll('[data-stamp]').forEach(x => { x.disabled = true; });
+    setTimeout(() => panel.querySelectorAll('[data-stamp]').forEach(x => { x.disabled = false; }), 3000);
   }));
-  /* 退室ボタンも再描画差分化の対象。反応は pointerdown で受け、確認はアプリ内ポップアップで行う */
-  $('btn-leave-game').addEventListener('pointerdown', openLeavePopup);
 }
 
 /* ---------- ゲーム中の退室 ---------- */
@@ -1426,6 +1434,18 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btn-install-close').addEventListener('click', () => $('install-sheet').classList.add('hidden'));
   $('install-sheet').addEventListener('click', e => { if (e.target === $('install-sheet')) $('install-sheet').classList.add('hidden'); });
   $('btn-rules-global').addEventListener('click', () => show('screen-rules'));
+  /* ゲーム画面の右上クラスタ（II・履歴・退室）と左端のスタンプ三角、
+     スマホ版の設定タブ。いずれも静的要素なので一度だけ登録する */
+  $('stamp-toggle').addEventListener('click', () => setStampPanel($('stamp-bar').classList.contains('hidden')));
+  $('btn-history').addEventListener('click', openHistory);
+  $('btn-cpu-pause').addEventListener('click', toggleCpuPause);
+  /* 退室は反応を pointerdown で受け、確認はアプリ内ポップアップで行う */
+  $('btn-leave-game').addEventListener('pointerdown', openLeavePopup);
+  $('btn-settings').addEventListener('click', () => $('settings-panel').classList.toggle('hidden'));
+  $('btn-set-rules').addEventListener('click', () => { $('settings-panel').classList.add('hidden'); show('screen-rules'); });
+  $('btn-set-history').addEventListener('click', () => { $('settings-panel').classList.add('hidden'); openHistory(); });
+  $('btn-set-pause').addEventListener('click', () => { toggleCpuPause(); $('settings-panel').classList.add('hidden'); });
+  $('btn-set-leave').addEventListener('pointerdown', () => { $('settings-panel').classList.add('hidden'); openLeavePopup(); });
   /* タイトル看板の紋章: ローポリのゴキブリ絵を看板に載せる */
   const emblem = $('title-emblem');
   if (emblem) emblem.innerHTML = svgFor('cockroach');

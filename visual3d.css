@@ -586,3 +586,68 @@ body.texui #stamp-bar .stamp-tab{
    heading + fan sit together just above the stamp bar */
 #my-hand{justify-content:flex-end}
 #my-hand .fan-wrap,#my-hand .hand-stacks{flex:none}
+
+/* ================= v1.3.1 =================
+   - スタンプ: 左端の右向き三角からパネルがスライドして出る
+   - 履歴 / CPU一時停止(II) / 退室(赤) は右上クラスタへ（ルールと横並び）
+   - スマホ版はスタンプ以外のボタンを設定タブへ集約し、手札を下げる
+   - PC版は --u の上限を上げて全体を拡大し、自分の場は画面下50%以内に */
+
+/* ---- stamp drawer on the left edge ---- */
+#stamp-toggle{
+  position:absolute;left:env(safe-area-inset-left,0px);top:50%;transform:translateY(-50%);
+  z-index:44;width:calc(var(--u)*30);min-height:calc(var(--u)*66);
+  background-color:#54341a;color:#f3e9d2;border:2px solid #170c04;border-left:none;border-radius:0 3px 3px 0;
+  font-size:calc(var(--u)*15);cursor:pointer;
+  box-shadow:inset 0 2px 0 rgba(255,238,190,.35),inset 0 -3px 0 rgba(12,5,0,.42),4px 0 0 #170b02,7px 4px 10px rgba(0,0,0,.5);
+}
+body.texui #stamp-toggle{background-image:var(--tex-wood);background-size:130px}
+#stamp-toggle:active{box-shadow:inset 0 2px 0 rgba(255,238,190,.25),inset 0 -2px 0 rgba(12,5,0,.42),1px 0 0 #170b02,3px 2px 5px rgba(0,0,0,.5)}
+#stamp-bar{
+  position:absolute;left:calc(var(--u)*38 + env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);
+  z-index:44;padding:0;display:block;
+  animation:stamp-slide-in .18s ease-out;
+}
+@keyframes stamp-slide-in{from{transform:translateY(-50%) translateX(calc(var(--u)*-16));opacity:0}to{transform:translateY(-50%) translateX(0);opacity:1}}
+#stamp-panel{position:static;display:grid;grid-template-columns:repeat(2,1fr);gap:calc(var(--u)*5);padding:calc(var(--u)*6)}
+
+/* ---- top-right cluster on the game screen ---- */
+#game-top-right{
+  position:absolute;top:calc(var(--u)*8 + env(safe-area-inset-top,0px));right:calc(var(--u)*10 + env(safe-area-inset-right,0px));
+  z-index:56;display:flex;gap:calc(var(--u)*6);align-items:center;
+}
+#game-top-right #btn-rules-global{position:static}
+#btn-cpu-pause.paused{background:linear-gradient(#b17a42,#91602e);border-color:#e0c18a}
+.btn.danger-btn{background:linear-gradient(#b03a2e,#8e2f24);color:#fff;border-color:#5e0d10}
+.btn.danger-btn:active{transform:translateY(1px)}
+/* texui の木テクスチャ重ね (body.texui .btn) より強く赤を効かせる */
+body.texui #btn-leave-game,body.texui #btn-set-leave{
+  background-image:linear-gradient(180deg,rgba(255,190,150,.30),rgba(70,10,0,.18) 55%,rgba(35,3,0,.30)),linear-gradient(#c0452f,#93301f);
+  background-size:auto;color:#fff;border-color:#5e0d10;
+}
+
+/* ---- settings tab (smartphone only) ---- */
+#btn-settings{display:none}
+#settings-panel{
+  position:absolute;top:calc(var(--u)*58 + env(safe-area-inset-top,0px));right:calc(var(--u)*10 + env(safe-area-inset-right,0px));
+  z-index:57;display:flex;flex-direction:column;gap:calc(var(--u)*6);padding:calc(var(--u)*10);
+}
+#settings-panel .btn{min-width:calc(var(--u)*120);text-align:center}
+
+@media (max-width:700px){
+  /* スマホ版: 右上クラスタは隠し、スタンプ以外のボタンは設定タブへ集約 */
+  #game-top-right{display:none}
+  #btn-settings{
+    display:block;position:absolute;
+    top:calc(var(--u)*8 + env(safe-area-inset-top,0px));right:calc(var(--u)*10 + env(safe-area-inset-right,0px));z-index:56;
+  }
+  /* 手札をもっと下げる（カード下部15%≒13uまでは画面下に隠れてよい） */
+  #my-hand .fan-wrap,#my-hand .hand-stacks{transform:translateY(calc(var(--u)*13))}
+}
+
+@media (min-width:1000px){
+  /* PC版: 全体的にボタン・カードを大きくする */
+  :root{--u:clamp(.72px,calc(100dvh / 400),1.38px)}
+  /* 自分の場だけは小さく保ち、画面下で高さ50%を超えない */
+  #my-front{width:15%;max-height:50dvh;align-self:flex-end}
+}
