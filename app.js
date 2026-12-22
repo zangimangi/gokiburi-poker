@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.2.7 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.2.7';
+/* ゴキブリポーカー v1.3.0 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.3.0';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -14,7 +14,7 @@ const STAMP_ART = [
   '<svg viewBox="0 0 48 48" aria-label="うんち"><path fill="#4a3220" d="M24 2 34 4 42 11 46 21 44 32 37 42 27 46 16 44 7 37 3 27 5 16 12 7Z"/><path fill="#e0cd9e" d="M24 5 33 7 40 13 43 22 41 31 35 39 26 43 17 41 9 35 6 26 8 17 14 9Z"/><path fill="#d6c18e" d="M24 5 24 24 8 17 14 9Z M24 5 33 7 24 24Z M33 7 40 13 24 24Z M40 13 43 22 24 24Z M43 22 41 31 24 24Z M41 31 35 39 24 24Z M35 39 26 43 24 24Z M26 43 17 41 24 24Z M17 41 9 35 24 24Z M9 35 6 26 24 24Z M6 26 8 17 24 24Z"/><path fill="#71451f" d="m24 8 6 5-3 5 7 3 4 6-4 5 3 5-6 5H17l-5-5 2-5-4-5 3-7 8-3-2-4Z"/><path fill="#986331" d="m24 10 4 4-3 5 8 3 3 5-4 4 2 5-5 4-7-1-3-4 2-4-4-4 3-5 7-2-3-5Z"/><path fill="#fff" d="m16 26 6 0 1 6-6 1-2-4Z m11 0 6 0 1 6-6 1-2-4Z"/><path fill="#241a12" d="m18.5 27.5 2.4 1 0 2.4-2.4 0Z m11 0 2.4 1 0 2.4-2.4 0Z"/><g stroke="#241a12" stroke-width="2.6" stroke-linecap="round" fill="none"><path d="M19 37 Q24 40 29 37"/></g></svg>'
 ];
 const STAMP_LABELS = ['ニヤリ','ギモン','笑い','ウインク','キメ','うんち'];
-const REVEAL_MS = 3000, RECONNECT_MS = 60000;
+const REVEAL_MS = 2500, RECONNECT_MS = 60000;
 
 /* ---------- カード絵 (ローポリSVG, 種類ごとに形・色固定) ---------- */
 const ART = {
@@ -827,32 +827,9 @@ function renderGame() {
   if (activeKey && activeKey !== renderGame._currentKey) { const d=$('decl-overlay'); $('decl-big').textContent=L.TYPE_NAMES[v.current.declared]+'！'; d.classList.remove('hidden'); setTimeout(()=>d.classList.add('hidden'),900); }
   const wasMine=!!renderGame._mine; if(mine&&!wasMine) playSe('knock'); renderGame._mine=mine;
   renderGame._currentKey = activeKey;
-  /* 上段: 他プレイヤー（5人以上＝相手4人以上ではチップを小さくする） */
-  const others = $('others-row');
-  others.classList.toggle('many', v.players.length - 1 >= 4);
-  const stampSigOf = p => { const s = v.stamps && v.stamps[p.id]; return s && s.until > Date.now() ? s.idx : '-'; };
-  const othersSig = v.players.filter(p => p.id !== v.myId).map(p =>
-    [p.id, p.name, p.handCount, p.front.join(','), p.connected ? 1 : 0, stampSigOf(p)].join(':')).join(';') +
-    '|turn:' + (v.current ? v.current.from + '>' + v.current.to : v.starterId + '/' + v.gamePhase) +
-    '|sel:' + sel.mode + '/' + (sel.target || '');
-  if (regionChanged('others', othersSig)) {
-  others.innerHTML = '';
-  v.players.filter(p => p.id !== v.myId).forEach(p => {
-    const div = document.createElement('div');
-    div.className = 'other-chip';
-    div.style.setProperty('--pc', colorOf(p.id));
-    const isTurn = v.current ? (v.current.to === p.id || v.current.from === p.id) : (v.starterId === p.id && v.gamePhase === 'play');
-    if (isTurn) div.classList.add('turn');
-    if (sel.mode === 'play' && isMyPlayTurn()) div.classList.add('selectable');
-    if (sel.target === p.id) div.classList.add('picked');
-    const fm={}; p.front.forEach(t=>fm[t]=(fm[t]||0)+1); const top=L.TYPES.slice().sort((a,b)=>(fm[b]||0)-(fm[a]||0))[0], danger=Object.values(fm).some(n=>n>=3)||Object.keys(fm).length>=7;
-    div.innerHTML = '<div class="nm" style="--pc:'+colorOf(p.id)+'"></div><div>手札 ' + p.handCount + '枚</div><div class="front-summary'+(danger?' danger':'')+'">場'+p.front.length+'枚 '+(p.front.length?svgFor(top)+'×'+fm[top]:'')+'</div>';
-    div.children[0].textContent = p.name;
-    /* スタンプは visual3d.js が席からの吹き出しで表示する（チップ内の pop は廃止） */
-    div.addEventListener('pointerdown', () => { openFront(p); });
-    others.appendChild(div);
-  });
-  }
+  /* 上段の相手チップ列は v1.3.0 で廃止。相手のステータス（手札枚数・場の
+     内訳）は、人影／名前ラベルのタップで開く相手の場ポップアップでのみ
+     見せる。ターン表示はターンバナーと席名ラベルが担う */
   /* 中段: 流れ */
   const flow = $('flow-text'), fc = $('flow-card');
   const flowSig = [v.gamePhase,

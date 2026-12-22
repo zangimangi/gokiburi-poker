@@ -1,4 +1,4 @@
-/* ゴキブリポーカー v1.2.7 — real low-poly 3D background (Three.js r128).
+/* ゴキブリポーカー v1.3.0 — real low-poly 3D background (Three.js r128).
    A dirty hut interior rendered at low internal resolution with vertex
    snapping, flat-shaded primitive-built figures seated around a table.
    DOM UI stays on top; this layer never intercepts input. */

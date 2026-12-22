@@ -1,4 +1,4 @@
-/* ゴキブリポーカー v1.2.7 — DOM integration for the 3D scene:
+/* ゴキブリポーカー v1.3.0 — DOM integration for the 3D scene:
    - syncs 3D seat count / player colors with the game view
    - renders the declaration as a speech bubble from the declarer's seat
      (the central sign overlay itself is hidden by visual-sample4.css)
@@ -48,12 +48,55 @@
         x.fillStyle = 'rgba(12,6,1,0.55)';
         for (var py = 1; py < cells; py += 2) x.fillRect(0, py * step - 1, size, 2);
       }
+      return c;
+    }
+    /* v1.3.0: wear & grime pass — stains, scratches, knots, creases and
+       pores laid over the facet base so every material reads as a real,
+       used object in the tavern rather than a clean flat fill */
+    function grime(c, o) {
+      var size = c.width, x = c.getContext('2d'), i, j;
+      function rnd(a, b) { return a + Math.random() * (b - a); }
+      if (o.pores) { /* leather pores: dense tiny dark specks */
+        x.fillStyle = 'rgba(20,10,3,0.20)';
+        for (i = 0; i < o.pores; i++) x.fillRect(rnd(0, size), rnd(0, size), 1, 1);
+      }
+      for (i = 0; i < (o.stains || 0); i++) { /* dark blotches + a few worn pale spots */
+        var pale = Math.random() < 0.3;
+        x.beginPath();
+        x.ellipse(rnd(0, size), rnd(0, size), rnd(4, size * 0.20), rnd(3, size * 0.13), rnd(0, 3.2), 0, 6.3);
+        x.fillStyle = pale ? 'rgba(255,240,200,0.05)' : 'rgba(24,12,3,' + rnd(0.04, 0.13).toFixed(3) + ')';
+        x.fill();
+      }
+      if (o.knots) for (i = 0; i < 3; i++) { /* wood knots: dark rings */
+        var kx = rnd(size * .15, size * .85), ky = rnd(size * .15, size * .85);
+        for (j = 3; j > 0; j--) {
+          x.beginPath(); x.ellipse(kx, ky, j * 2.6, j * 1.8, 0.4, 0, 6.3);
+          x.strokeStyle = 'rgba(26,13,3,0.35)'; x.lineWidth = 1; x.stroke();
+        }
+        x.beginPath(); x.ellipse(kx, ky, 1.8, 1.3, 0.4, 0, 6.3);
+        x.fillStyle = 'rgba(18,8,1,0.55)'; x.fill();
+      }
+      for (i = 0; i < (o.scratches || 0); i++) { /* scratches: short light/dark gouges */
+        var sx = rnd(0, size), sy = rnd(0, size), ln = rnd(4, size * 0.3), an = rnd(0, 6.3);
+        x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + Math.cos(an) * ln, sy + Math.sin(an) * ln);
+        x.strokeStyle = Math.random() < 0.5 ? 'rgba(255,235,190,0.13)' : 'rgba(15,7,1,0.20)';
+        x.lineWidth = 1; x.stroke();
+      }
+      for (i = 0; i < (o.creases || 0); i++) { /* paper creases: a light fold line with a dark edge */
+        var cx0 = rnd(0, size), cy0 = rnd(0, size), ca = rnd(0, 6.3), cl = rnd(size * .4, size);
+        x.beginPath(); x.moveTo(cx0, cy0); x.lineTo(cx0 + Math.cos(ca) * cl, cy0 + Math.sin(ca) * cl);
+        x.strokeStyle = 'rgba(120,88,40,0.28)'; x.lineWidth = 1.4; x.stroke();
+        x.beginPath(); x.moveTo(cx0, cy0 + 1.4); x.lineTo(cx0 + Math.cos(ca) * cl, cy0 + Math.sin(ca) * cl + 1.4);
+        x.strokeStyle = 'rgba(255,246,214,0.20)'; x.stroke();
+      }
       return 'url("' + c.toDataURL('image/png') + '")';
     }
     var rootStyle = document.documentElement.style;
-    rootStyle.setProperty('--tex-paper', facetTex(128, 5, '#d8c28e', 16, false));
-    rootStyle.setProperty('--tex-wood', facetTex(128, 5, '#7c5126', 14, true));
-    rootStyle.setProperty('--tex-dark', facetTex(128, 5, '#33241a', 10, false));
+    rootStyle.setProperty('--tex-paper', grime(facetTex(128, 5, '#cfb57f', 16, false), { stains: 26, scratches: 10, creases: 3 }));
+    rootStyle.setProperty('--tex-wood', grime(facetTex(128, 5, '#6e451f', 14, true), { stains: 16, scratches: 22, knots: true }));
+    rootStyle.setProperty('--tex-wood-dark', grime(facetTex(128, 5, '#452812', 12, true), { stains: 14, scratches: 16, knots: true }));
+    rootStyle.setProperty('--tex-leather', grime(facetTex(128, 6, '#59371c', 12, false), { stains: 16, scratches: 12, creases: 2, pores: 420 }));
+    rootStyle.setProperty('--tex-dark', grime(facetTex(128, 5, '#2e1d12', 10, false), { stains: 10, scratches: 8 }));
     document.body.classList.add('texui');
   } catch (e) { /* keep style.css textures */ }
 
@@ -214,10 +257,10 @@
     placeAtHead(judgeBubble, idx, others.length);
     judgeBubble.classList.add('pop');
     document.body.classList.add('with-call');
-    /* stay for the whole reveal (3s); hiding is driven by the overlay
+    /* stay for the whole reveal (2.5s); hiding is driven by the overlay
        observer below — this timer is only a safety net */
     clearTimeout(judgeBubbleTimer);
-    judgeBubbleTimer = setTimeout(hideJudgeBubble, 3400);
+    judgeBubbleTimer = setTimeout(hideJudgeBubble, 2900);
   }
   new MutationObserver(function () {
     var vis = !$('reveal-overlay').classList.contains('hidden');
@@ -399,7 +442,7 @@
     var hp = (window.GP3D && window.GP3D.headPoints) ? window.GP3D.headPoints() : null;
     var hpSig = (hp && hp[0]) ? hp[0].x.toFixed(3) + ',' + hp[0].y.toFixed(3) : 'no3d';
     var sig = others.map(function (p) {
-      return p.id + ':' + p.name + ':' + p.handCount + ':' + (p.front ? p.front.length : 0);
+      return p.id + ':' + p.name;
     }).join(';') +
       '|turn:' + (turnId || '') + '|hp:' + hpSig + '|' + screen.clientWidth + 'x' + screen.clientHeight;
     if (sig === seatUiSig) return;
@@ -420,13 +463,9 @@
       nm.className = 'seat-name' + (p.id === turnId ? ' turn' : '');
       nm.textContent = p.name;
       zone.appendChild(nm);
-      /* v1.2.7: the counts the chips row carried (hand / front) live
-         under the name label; CSS shows this sub-line only on phone
-         widths, where the chips row itself is hidden */
-      var sub = document.createElement('span');
-      sub.className = 'seat-sub';
-      sub.textContent = '手札' + p.handCount + '枚・場' + (p.front ? p.front.length : 0) + '枚';
-      zone.appendChild(sub);
+      /* v1.3.0: opponent status (hand count / front) is shown only in
+         the front popup opened from this zone — no counts sub-line
+         under the name label any more */
       zone.addEventListener('pointerdown', function () {
         var vv = getView();
         if (!vv || !vv.players) return;

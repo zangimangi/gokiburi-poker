@@ -85,11 +85,8 @@ body.cpu-paused #btn-cpu-pause{background:linear-gradient(#b03a2e,#8e2f24);color
 .play-card-info .cardface .cband span{font-size:8px;white-space:nowrap}
 
 /* ---- v1.2.3 ---- */
-/* other players: fixed-size chips up to 4 players total, smaller at 5-6 */
-#others-row{justify-content:center}
-#others-row .other-chip{flex:0 1 calc(var(--u)*172)}
-#others-row.many .other-chip{flex:1 1 0;font-size:max(10px,calc(var(--u)*10.5));padding:calc(var(--u)*2) calc(var(--u)*4)}
-#others-row.many .other-chip .nm{font-size:max(11px,calc(var(--u)*11.5))}
+/* (v1.3.0: the other-players chips row was removed entirely — see the
+   v1.3.0 section at the end of this file) */
 /* held fan: type groups fanned from below, layers offset like real cards.
    Hovering (or selecting) a group lifts it out of the fan so the card
    under the cursor is unmistakable. */
@@ -168,7 +165,6 @@ body.texui #stamp-panel{background-image:var(--tex-paper);background-size:170px;
 /* rules link: fixed to the top-right corner on every screen;
    the others row keeps clear of it */
 .rules-corner{position:fixed;top:calc(var(--u)*8);right:calc(var(--u)*10);z-index:56}
-#others-row{padding-right:calc(var(--u)*88)}
 /* "add to home" sits apart from the title menu group */
 .title-install{margin-top:calc(var(--u)*9);text-align:center}
 .title-install .btn{min-width:calc(var(--u)*190)}
@@ -253,7 +249,6 @@ body.texui .popup-box,body.texui .overlay-box,body.texui .install-box,body.texui
 /* pocket watch: top-left corner of the game screen (item 9) */
 #timer-watch{position:absolute;left:calc(var(--u)*8 + env(safe-area-inset-left, 0px));top:calc(var(--u)*8 + env(safe-area-inset-top, 0px));z-index:15;margin:0}
 body.dev-on #timer-watch{top:calc(var(--u)*38 + env(safe-area-inset-top, 0px))}
-#others-row{padding-left:calc(var(--u)*64)}
 /* opponent front popup: sized to its cards, not a full window (item 11) */
 #front-popup .popup-box{padding:calc(var(--u)*10) calc(var(--u)*12);max-width:min(74%,calc(var(--u)*330))}
 #front-popup .front-rows{gap:calc(var(--u)*2)}
@@ -314,17 +309,280 @@ body.dev-on #timer-watch{top:calc(var(--u)*38 + env(safe-area-inset-top, 0px))}
 #history-popup-close{width:100%}
 
 /* ---- v1.2.7 ---- */
-/* seat zones stack the name label and the counts sub-line vertically */
+/* seat zones stack the name label vertically */
 .seat-zone{flex-direction:column;align-items:center;justify-content:flex-start}
-/* per-opponent counts under the seat name label. This carries the
-   hand/front counts the chips row had; it is shown only on phone
-   widths, where the chips row itself is hidden (see the media query) */
-.seat-sub{display:none;margin-top:calc(var(--u)*3);background:rgba(10,5,2,.72);color:#e8dcbb;font-weight:700;font-size:max(10px,calc(var(--u)*11));padding:calc(var(--u)*1) calc(var(--u)*7);border-radius:3px;text-shadow:0 1px 2px rgba(0,0,0,.9);white-space:nowrap}
-/* phone layout (same max-width:700px breakpoint as the rotate
-   overlay): the chips header row at the top of the game screen is
-   removed. The figures' name labels gain the counts sub-line, and
-   tapping a figure still opens that player's front popup */
-@media (max-width:700px){
-  #others-row{display:none}
-  .seat-sub{display:block}
+/* (v1.3.0: the phone-only chips-row hiding and the counts sub-line
+   were superseded — the chips row is gone at every width and opponent
+   status lives only in the front popup. See the v1.3.0 section.) */
+
+/* ================================================================
+   v1.3.0 — UI全面刷新「薄汚れた酒場のギャンブル場」
+   UI parts are rebuilt as physical objects that exist in the room,
+   not as flat web decoration:
+   - cards: yellowed, worn paper with a real paper edge (stepped
+     offset shadows) and grime-burned rims
+   - popups / menus: thick old wooden boards (dark plank texture,
+     iron straps and corner rivets, a stepped wooden side face)
+   - buttons: solid wooden blocks that physically sink when pressed
+     and lift + tilt when selected
+   - status: wooden boards, plaques and tags (my front, turn banner,
+     flow plaque, seat name tags, room bulletin board)
+   Palette stays in the warm range (焦げ茶 / 黄土色 / 琥珀色).
+   Layout, sizes, positions and every functional rule from
+   v1.2.5–v1.2.7 are unchanged; only the material language moves.
+   ================================================================ */
+
+/* ---- buttons: solid wooden operation blocks ---- */
+.btn{
+  border:3px solid #180d03;border-radius:3px;background-color:#6e451f;
+  box-shadow:inset 0 2px 0 rgba(255,238,190,.45),inset 0 -4px 0 rgba(12,5,0,.45),inset 2px 0 0 rgba(255,238,190,.14),inset -2px 0 0 rgba(12,5,0,.25),0 5px 0 #170b02,0 9px 12px rgba(0,0,0,.55);
+  transition:transform .07s ease-out,box-shadow .07s ease-out,filter .12s;
 }
+.btn:hover{transform:translateY(-1px);filter:brightness(1.08);
+  box-shadow:inset 0 2px 0 rgba(255,238,190,.5),inset 0 -4px 0 rgba(12,5,0,.45),inset 2px 0 0 rgba(255,238,190,.14),inset -2px 0 0 rgba(12,5,0,.25),0 6px 0 #170b02,0 11px 14px rgba(0,0,0,.55)}
+.btn:active{transform:translateY(4px);
+  box-shadow:inset 0 2px 0 rgba(255,238,190,.3),inset 0 -2px 0 rgba(12,5,0,.5),0 1px 0 #170b02,0 3px 5px rgba(0,0,0,.5)}
+.btn.selected{transform:translateY(-3px) rotate(-1.3deg);border-color:#e8c877;
+  box-shadow:inset 0 2px 0 rgba(255,244,200,.55),inset 0 -4px 0 rgba(60,35,0,.5),0 8px 0 #170b02,0 13px 16px rgba(0,0,0,.55),0 0 0 2px rgba(232,200,119,.5)}
+.btn:disabled{transform:none}
+body.texui .btn{background-image:linear-gradient(180deg,rgba(255,230,160,.26),rgba(50,26,4,.16) 55%,rgba(14,6,0,.32)),var(--tex-wood);background-size:auto,150px}
+body.texui .btn.primary{background-image:linear-gradient(180deg,rgba(255,205,110,.40),rgba(70,32,2,.24) 58%,rgba(20,8,0,.38)),var(--tex-wood);background-size:auto,150px}
+body.texui .btn.selected{background-image:linear-gradient(180deg,rgba(255,226,150,.42),rgba(120,70,10,.22) 60%,rgba(40,20,0,.28)),var(--tex-wood);background-size:auto,150px}
+
+/* ---- popups & menus: thick old wooden boards ----
+   The board itself is dark plank wood with iron straps top and
+   bottom, riveted corners and a stepped side face; the paper tiles,
+   cards and wooden buttons inside sit on it like objects on a
+   bulletin board. */
+.wood-panel{
+  position:relative;background-color:#38200f;color:#f0e3c2;
+  border:3px solid #170c04;border-radius:3px;clip-path:none;
+  box-shadow:inset 0 0 0 2px rgba(216,164,90,.26),inset 0 0 0 5px #201304,inset 0 0 0 7px rgba(216,164,90,.14),inset 0 14px 24px rgba(0,0,0,.38),0 6px 0 #150a02,0 12px 0 #0b0401,0 22px 30px rgba(0,0,0,.65);
+}
+body.texui .wood-panel{
+  background-image:
+    radial-gradient(circle,#a68d5f 0 1.8px,#191007 2.8px,transparent 4.6px),
+    radial-gradient(circle,#a68d5f 0 1.8px,#191007 2.8px,transparent 4.6px),
+    radial-gradient(circle,#a68d5f 0 1.8px,#191007 2.8px,transparent 4.6px),
+    radial-gradient(circle,#a68d5f 0 1.8px,#191007 2.8px,transparent 4.6px),
+    linear-gradient(rgba(13,9,6,.94),rgba(13,9,6,.94)),
+    linear-gradient(rgba(13,9,6,.94),rgba(13,9,6,.94)),
+    repeating-linear-gradient(0deg,transparent 0 34px,rgba(8,4,1,.45) 34px 36px),
+    var(--tex-wood-dark);
+  background-size:26px 26px,26px 26px,26px 26px,26px 26px,100% 8px,100% 8px,auto,175px;
+  background-position:0 0,100% 0,0 100%,100% 100%,0 0,0 100%,0 0,0 0;
+  background-repeat:no-repeat,no-repeat,no-repeat,no-repeat,no-repeat,no-repeat,repeat,repeat;
+}
+.wood-panel > p:first-child{letter-spacing:.03em}
+/* titles on the boards read as carved / chalked headings */
+#front-popup-title,#play-popup-title,#judge-popup-title,#leave-popup-title,#history-popup-title,.install-box h3{color:#f5e7c4;text-shadow:0 2px 3px rgba(0,0,0,.75)}
+#front-popup .front-hand-count{color:#e8d9ae}
+#front-popup .front-row2.is-danger .fr-name,#front-popup .front-row2.is-danger .fr-count{color:#ff8a76}
+
+/* ---- cards: yellowed worn paper with a real edge ---- */
+.cardface,.cardback{
+  border-radius:calc(var(--u)*4) calc(var(--u)*6) calc(var(--u)*5) calc(var(--u)*7)/calc(var(--u)*6) calc(var(--u)*4) calc(var(--u)*7) calc(var(--u)*5);
+}
+.cardface{
+  box-shadow:inset 0 0 0 2px rgba(255,246,214,.40),inset 0 0 0 calc(var(--u)*4) rgba(32,19,7,.26),inset 0 0 calc(var(--u)*10) rgba(122,84,28,.40),
+    calc(var(--u)*2) calc(var(--u)*2) 0 #b49b6a,calc(var(--u)*3) calc(var(--u)*3) 0 #93764a,calc(var(--u)*5) calc(var(--u)*7) calc(var(--u)*10) rgba(0,0,0,.45);
+}
+.cardback{
+  box-shadow:inset 0 0 0 2px rgba(255,246,214,.35),inset 0 0 calc(var(--u)*10) rgba(122,84,28,.40),
+    calc(var(--u)*2) calc(var(--u)*2) 0 #b49b6a,calc(var(--u)*3) calc(var(--u)*3) 0 #93764a,calc(var(--u)*5) calc(var(--u)*7) calc(var(--u)*10) rgba(0,0,0,.45);
+}
+body.texui .cardback{
+  background-image:
+    radial-gradient(ellipse at center,rgba(96,60,20,.34) 0 24%,rgba(96,60,20,.10) 30%,transparent 38%),
+    repeating-linear-gradient(45deg,rgba(96,66,26,.15) 0 3px,transparent 3px 7px),
+    repeating-linear-gradient(-45deg,rgba(96,66,26,.15) 0 3px,transparent 3px 7px),
+    var(--tex-paper);
+  background-size:auto,auto,auto,120px;
+}
+/* fan cards keep their lift, now with the paper edge visible */
+.fan-card .fan-face{box-shadow:inset 0 0 0 2px rgba(255,246,214,.40),inset 0 0 0 calc(var(--u)*4) rgba(32,19,7,.26),inset 0 0 calc(var(--u)*9) rgba(122,84,28,.38),calc(var(--u)*2) calc(var(--u)*2) 0 #b49b6a,calc(var(--u)*4) calc(var(--u)*6) calc(var(--u)*9) rgba(0,0,0,.5)}
+.fan-card:hover .fan-face{box-shadow:inset 0 0 0 2px rgba(255,246,214,.45),inset 0 0 calc(var(--u)*9) rgba(122,84,28,.34),0 0 0 2px #e8c877,calc(var(--u)*2) calc(var(--u)*2) 0 #b49b6a,calc(var(--u)*5) calc(var(--u)*8) calc(var(--u)*11) rgba(0,0,0,.55)}
+.fan-card.selected .fan-face{box-shadow:inset 0 0 0 2px rgba(255,246,214,.45),inset 0 0 calc(var(--u)*9) rgba(122,84,28,.34),0 0 0 2px #e8c877,calc(var(--u)*2) calc(var(--u)*2) 0 #b49b6a,calc(var(--u)*5) calc(var(--u)*8) calc(var(--u)*11) rgba(0,0,0,.55)}
+#table-card .table-face,#table-card .table-back{box-shadow:inset 0 0 0 2px rgba(255,246,214,.35),inset 0 0 calc(var(--u)*10) rgba(122,84,28,.38),0 16px 20px rgba(0,0,0,.55)}
+
+/* ---- status as wooden objects ---- */
+/* my front: a dark wooden board the taken cards lie on */
+#my-front{
+  background-color:#2c190b;color:#f0e3c2;border:3px solid #140a03;border-radius:3px;
+  box-shadow:inset 0 0 0 2px rgba(216,164,90,.20),inset 0 10px 18px rgba(0,0,0,.38),0 5px 0 #100702,0 10px 14px rgba(0,0,0,.55);
+}
+body.texui #my-front{background-image:var(--tex-wood-dark);background-size:160px}
+#my-front h4{color:#e8c877;letter-spacing:.06em;text-shadow:0 1px 2px rgba(0,0,0,.85);border-bottom:2px solid rgba(216,164,90,.35);padding-bottom:calc(var(--u)*3)}
+#my-front .front-row2.is-danger .fr-name,#my-front .front-row2.is-danger .fr-count{color:#ff8a76}
+/* turn banner: a small hanging wooden sign */
+#turn-banner{
+  align-self:center;background-color:#2c190b;border:2px solid #140a03;border-radius:3px;
+  padding:calc(var(--u)*3) calc(var(--u)*14);margin-top:calc(var(--u)*2);
+  transform:rotate(-.5deg);
+  box-shadow:inset 0 1px 0 rgba(255,226,160,.28),inset 0 -2px 0 rgba(0,0,0,.45),0 4px 0 #100702,0 8px 12px rgba(0,0,0,.5);
+}
+body.texui #turn-banner{background-image:var(--tex-wood-dark);background-size:150px}
+#turn-banner.mine{animation:tb-pulse 1s ease-in-out infinite}
+/* flow text: a wooden plaque instead of a translucent strip */
+#flow-text,body.has3d #flow-text{
+  background-color:#2a180a;color:#f0e3c2;border:2px solid #140a03;border-radius:3px;
+  padding:calc(var(--u)*3) calc(var(--u)*12);
+  box-shadow:inset 0 1px 0 rgba(255,226,160,.25),inset 0 -2px 0 rgba(0,0,0,.45),0 3px 0 #100702,0 6px 10px rgba(0,0,0,.5);
+  text-shadow:0 1px 2px rgba(0,0,0,.8);
+}
+body.texui #flow-text{background-image:var(--tex-wood-dark);background-size:150px}
+/* seat name labels: small nailed wooden tags */
+.seat-name{
+  background-color:#2c190b;border:2px solid #140a03;border-bottom:3px solid var(--pc,#888);border-radius:2px;
+  box-shadow:inset 0 1px 0 rgba(255,226,160,.30),0 3px 0 #100702,0 5px 8px rgba(0,0,0,.55);
+}
+body.texui .seat-name{
+  background-image:radial-gradient(circle,#c9a86a 0 1.6px,#1a0f04 2.4px,transparent 3.4px),var(--tex-wood-dark);
+  background-size:100% 100%,120px;background-position:50% 2px,0 0;background-repeat:no-repeat,repeat;
+}
+/* room screen: one big bulletin board; player rows are leather plates */
+#screen-room .room-wrap{
+  background-color:#38200f;color:#f0e3c2;border:3px solid #170c04;border-radius:3px;
+  padding:calc(var(--u)*18) calc(var(--u)*20);
+  box-shadow:inset 0 0 0 2px rgba(216,164,90,.24),inset 0 0 0 5px #201304,inset 0 14px 24px rgba(0,0,0,.35),0 6px 0 #150a02,0 12px 0 #0b0401,0 22px 30px rgba(0,0,0,.6);
+}
+body.texui #screen-room .room-wrap{
+  background-image:radial-gradient(circle,#a68d5f 0 1.8px,#191007 2.8px,transparent 4.6px),radial-gradient(circle,#a68d5f 0 1.8px,#191007 2.8px,transparent 4.6px),radial-gradient(circle,#a68d5f 0 1.8px,#191007 2.8px,transparent 4.6px),radial-gradient(circle,#a68d5f 0 1.8px,#191007 2.8px,transparent 4.6px),var(--tex-wood-dark);
+  background-size:26px 26px,26px 26px,26px 26px,26px 26px,175px;
+  background-position:0 0,100% 0,0 100%,100% 100%,0 0;
+  background-repeat:no-repeat,no-repeat,no-repeat,no-repeat,repeat;
+}
+.room-players li{
+  background-color:#4c3016;color:#f0e3c2;border:2px solid #1c0f04;border-radius:3px;
+  box-shadow:inset 0 1px 0 rgba(255,226,160,.28),inset 0 -2px 0 rgba(0,0,0,.4),0 3px 0 #150a02,0 5px 8px rgba(0,0,0,.45);
+}
+body.texui .room-players li{background-image:var(--tex-leather);background-size:150px}
+#screen-room .note{color:#d8c49a}
+
+/* ---- form parts: carved inset slots on the boards ---- */
+.title-form input[type=text],.room-settings select{
+  background:#211304;color:#f3e9d2;border:2px solid #120802;border-radius:2px;
+  box-shadow:inset 0 3px 7px rgba(0,0,0,.8),inset 0 -1px 0 rgba(255,226,160,.14);
+}
+.title-form input[type=text]::placeholder{color:#9a8560}
+.title-form label,.chk{color:#f0e3c2}
+input[type=checkbox]{accent-color:#c98f2e}
+
+/* ---- signboards get iron bands over the planks ---- */
+body.texui .signboard{
+  background-image:linear-gradient(to right,rgba(12,9,7,.88) 0 7px,rgba(70,60,48,.5) 7px 9px,transparent 9px calc(100% - 9px),rgba(70,60,48,.5) calc(100% - 9px),rgba(12,9,7,.88) calc(100% - 7px)),linear-gradient(rgba(24,12,2,.42),rgba(24,12,2,.42)),var(--tex-wood-dark);
+  background-size:auto,auto,175px;
+}
+
+/* ---- speech bubbles: grimy pinned paper notes ---- */
+body.texui #decl-bubble,body.texui #judge-bubble,body.texui .stamp-bubble{
+  background-image:radial-gradient(circle,#8a6a34 0 2px,#3a2810 3px,transparent 4.6px),var(--tex-paper);
+  background-size:20px 12px,140px;background-position:50% 1px,0 0;background-repeat:no-repeat,repeat;
+}
+#decl-bubble,#judge-bubble,.stamp-bubble{box-shadow:inset 0 0 calc(var(--u)*8) rgba(122,84,28,.30),0 3px 0 #54401f,0 10px 16px rgba(5,2,1,.55)}
+
+/* ---- stamp box: a wooden box of paper stamp scraps ---- */
+#stamp-tab{
+  background-color:#54341a;color:#f3e9d2;border:2px solid #170c04;border-radius:3px;
+  box-shadow:inset 0 2px 0 rgba(255,238,190,.35),inset 0 -3px 0 rgba(12,5,0,.42),0 4px 0 #170b02,0 7px 10px rgba(0,0,0,.5);
+  transition:transform .07s ease-out,box-shadow .07s ease-out;
+}
+body.texui #stamp-tab{background-image:var(--tex-wood);background-size:130px}
+#stamp-tab:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,238,190,.25),inset 0 -2px 0 rgba(12,5,0,.42),0 1px 0 #170b02,0 3px 5px rgba(0,0,0,.5)}
+#stamp-panel{
+  background-color:#38200f;border:3px solid #170c04;border-radius:3px;clip-path:none;
+  box-shadow:inset 0 0 0 2px rgba(216,164,90,.22),inset 0 8px 14px rgba(0,0,0,.4),0 6px 0 #150a02,0 14px 20px rgba(0,0,0,.6);
+}
+body.texui #stamp-panel{background-image:var(--tex-wood-dark);background-size:160px}
+#stamp-panel button{
+  background-color:#e2cd97;border:2px solid #5e4517;border-radius:2px;color:#33241a;
+  box-shadow:inset 0 1px 0 rgba(255,248,220,.5),0 3px 0 #8a734a,0 5px 8px rgba(0,0,0,.4);
+}
+#stamp-panel button:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,248,220,.4),0 1px 0 #8a734a,0 2px 4px rgba(0,0,0,.4)}
+body.texui #stamp-panel button{background-image:var(--tex-paper);background-size:110px}
+
+/* ---- declaration tiles & target rows: paper objects on the board ---- */
+.decl-grid button{
+  border:2px solid #5e4517;border-radius:2px;
+  box-shadow:inset 0 1px 0 rgba(255,248,220,.5),0 3px 0 #8a734a,0 5px 8px rgba(0,0,0,.4);
+  transition:transform .07s ease-out,box-shadow .07s ease-out;
+}
+.decl-grid button:hover{transform:translateY(-2px) rotate(-.4deg)}
+.decl-grid button.selected,.decl-grid button:active{
+  transform:translateY(2px);
+  box-shadow:inset 0 1px 0 rgba(255,248,220,.4),0 1px 0 #8a734a,0 0 0 2px #e8c877;
+}
+.play-target-row{
+  background-color:#e6d3a3;border:2px solid #4a3016;border-radius:2px;
+  box-shadow:inset 0 1px 0 rgba(255,248,220,.5),0 3px 0 #54401f,0 5px 9px rgba(0,0,0,.45);
+  transition:transform .07s ease-out,box-shadow .07s ease-out;
+}
+body.texui .play-target-row{background-image:var(--tex-paper);background-size:150px}
+.play-target-row:hover{transform:translateY(-2px) rotate(-.3deg)}
+.play-target-row:active{transform:translateY(1px);box-shadow:inset 0 1px 0 rgba(255,248,220,.4),0 1px 0 #54401f,0 2px 4px rgba(0,0,0,.4)}
+
+/* ---- history entries: paper scraps pinned inside the board ---- */
+.hist-entry{
+  position:relative;background-color:#e2cd97;color:#33241a;border:2px solid #5e4517;border-radius:2px;
+  box-shadow:calc(var(--u)*2) calc(var(--u)*2) 0 #a68d5c,0 5px 9px rgba(0,0,0,.45);
+}
+body.texui .hist-entry{background-image:var(--tex-paper);background-size:150px}
+.hist-entry:nth-child(odd){transform:rotate(-.4deg)}
+.hist-entry:nth-child(even){transform:rotate(.35deg)}
+
+/* ---- paper scraps that remain paper (memo / rules notice) ---- */
+.memo{box-shadow:calc(var(--u)*2) calc(var(--u)*2) 0 #b49b6a,0 6px 10px rgba(0,0,0,.5)}
+body.texui .memo{background-image:var(--tex-paper);background-size:130px}
+.rules-body{box-shadow:calc(var(--u)*2) calc(var(--u)*2) 0 #b49b6a,calc(var(--u)*4) calc(var(--u)*4) 0 #93764a,0 14px 22px rgba(0,0,0,.55)}
+
+/* ---- notices & misc objects ---- */
+#update-banner{
+  background-color:#38200f;color:#f0e3c2;border:3px solid #170c04;border-radius:3px;
+  box-shadow:inset 0 0 0 2px rgba(216,164,90,.24),0 5px 0 #150a02,0 10px 16px rgba(0,0,0,.6);
+}
+body.texui #update-banner{background-image:var(--tex-wood-dark);background-size:150px}
+#rotate-overlay{background:#160c05}
+.rotate-box{
+  background-color:#38200f;color:#f0e3c2;border:3px solid #170c04;border-radius:3px;
+  padding:calc(var(--u)*22) calc(var(--u)*26);
+  box-shadow:inset 0 0 0 2px rgba(216,164,90,.24),0 6px 0 #150a02,0 12px 0 #0b0401,0 22px 30px rgba(0,0,0,.65);
+}
+body.texui .rotate-box{background-image:var(--tex-wood-dark);background-size:170px}
+#dev-badge{
+  background:linear-gradient(180deg,#93352b,#71231c);border:2px solid #3d0d09;border-radius:2px;
+  box-shadow:inset 0 1px 0 rgba(255,200,170,.35),inset 0 -2px 0 rgba(0,0,0,.4),0 3px 0 #2a0805,0 5px 8px rgba(0,0,0,.5);
+}
+/* the pocket watch keeps its place and polygon form (v1.2.5/1.2.6);
+   only tarnished a little deeper to sit with the new materials */
+#timer-watch svg{filter:drop-shadow(0 4px 5px rgba(0,0,0,.55)) saturate(.82) contrast(1.06)}
+
+/* ---- v1.3.0 cascade fix: buttons that live inside #stamp-bar ----
+   The history / leave buttons and the stamp tab are children of
+   #stamp-bar, whose legacy paper-button rule (#stamp-bar button,
+   ID-level specificity in style.css) would otherwise override the
+   wooden-block styling above. Restate the block language for them. */
+#stamp-bar .btn{
+  background-color:#6e451f;color:#f3e9d2;border:3px solid #180d03;border-radius:3px;transform:none;
+  box-shadow:inset 0 2px 0 rgba(255,238,190,.45),inset 0 -4px 0 rgba(12,5,0,.45),inset 2px 0 0 rgba(255,238,190,.14),inset -2px 0 0 rgba(12,5,0,.25),0 5px 0 #170b02,0 9px 12px rgba(0,0,0,.55);
+}
+#stamp-bar .btn:active{transform:translateY(4px);box-shadow:inset 0 2px 0 rgba(255,238,190,.3),inset 0 -2px 0 rgba(12,5,0,.5),0 1px 0 #170b02,0 3px 5px rgba(0,0,0,.5)}
+body.texui #stamp-bar .btn{background-image:linear-gradient(180deg,rgba(255,230,160,.26),rgba(50,26,4,.16) 55%,rgba(14,6,0,.32)),var(--tex-wood);background-size:auto,150px}
+#stamp-bar .stamp-tab{background-color:#54341a;border:2px solid #170c04;transform:none}
+
+/* ---- v1.3.0 cascade fix 2: the stamp tab + hand heading ----
+   The tab sits inside #stamp-bar, and style.css / the first PS2
+   pass address it as "#stamp-bar button" (1,1,2 with body.texui),
+   which outranks a plain "#stamp-tab" rule — the tab kept the old
+   paper texture and dark text. Restate it with the stronger
+   selector so it is the same wooden block as the other controls. */
+#stamp-bar .stamp-tab{color:#f3e9d2}
+body.texui #stamp-bar .stamp-tab{
+  background-image:linear-gradient(180deg,rgba(255,230,160,.26),rgba(50,26,4,.16) 55%,rgba(14,6,0,.32)),var(--tex-wood);
+  background-size:auto,130px;
+}
+/* with the chips row gone the game screen gained vertical room and
+   the hand block rose until its heading slid under the left seat's
+   name tag. Anchor the hand block to the bottom of its row instead:
+   heading + fan sit together just above the stamp bar */
+#my-hand{justify-content:flex-end}
+#my-hand .fan-wrap,#my-hand .hand-stacks{flex:none}
