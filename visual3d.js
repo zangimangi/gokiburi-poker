@@ -1,10 +1,11 @@
-/* ゴキブリポーカー v1.2.6 — DOM integration for the 3D scene:
+/* ゴキブリポーカー v1.2.7 — DOM integration for the 3D scene:
    - syncs 3D seat count / player colors with the game view
    - renders the declaration as a speech bubble from the declarer's seat
      (the central sign overlay itself is hidden by visual-sample4.css)
    - renders another player's judge call (本当！/嘘！) as a speech bubble
      from that player's seat while the reveal overlay shows the card
-   - draws the pass chain (who -> who -> who) as arrows over the table */
+   - pass movement is shown only by the trails crawling on the 3D
+     tabletop (v1.2.7: the airborne chain arrows were removed) */
 (function () {
   'use strict';
   function $(id) { return document.getElementById(id); }
@@ -285,95 +286,14 @@
   }
   setInterval(pollStamps, 200);
 
-  /* ---------- pass-chain arrows over the table ---------- */
+  /* ---------- (v1.2.7) airborne chain arrows removed ----------
+     The pass chain used to also be drawn as curved arrows floating in
+     the air over the table (#chain-svg: paths, order badges, dots).
+     Per user request, arrows are now unified into the tabletop only:
+     the 3D chevron trail below and the target-selection aim arrow.
+     The chain itself stays readable via the turn-history popup, the
+     speech bubbles and #flow-text. */
   var NS = 'http://www.w3.org/2000/svg';
-  var svg = document.createElementNS(NS, 'svg');
-  svg.id = 'chain-svg';
-  var defs = document.createElementNS(NS, 'defs');
-  defs.innerHTML =
-    '<marker id="ch-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff7a30"/></marker>' +
-    '<marker id="ch-arrow-old" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b0836a"/></marker>';
-  svg.appendChild(defs);
-  var layer = document.createElementNS(NS, 'g');
-  svg.appendChild(layer);
-  screen.appendChild(svg);
-
-  function seatPoint(id) {
-    var v = getView();
-    if (!v) return null;
-    if (id === v.myId) {
-      var a = myAnchor();
-      return { x: a.x, y: a.y + 4 };
-    }
-    var others = othersOf(v);
-    var idx = others.findIndex(function (p) { return p.id === id; });
-    if (idx < 0) return null;
-    /* chain arrows run figure to figure across the tabletop: anchor on
-       the table surface in front of each figure, not at the head */
-    var h = headAnchor(idx, others.length);
-    return { x: h.x, y: h.y + screen.clientHeight * 0.17 };
-  }
-  var chainSig = '';
-  function clearChain() {
-    while (layer.firstChild) layer.removeChild(layer.firstChild);
-  }
-  function drawChain() {
-    var v = getView();
-    var ids = [];
-    if (v && v.current && (v.gamePhase === 'decide' || v.gamePhase === 'play') &&
-        $('screen-game').classList.contains('active')) {
-      ids = (v.current.actors || []).concat([v.current.to]);
-    }
-    var sig = ids.join('>') + '|' + screen.clientWidth + 'x' + screen.clientHeight;
-    if (sig === chainSig) return;
-    chainSig = sig;
-    clearChain();
-    if (ids.length < 2) return;
-    svg.setAttribute('viewBox', '0 0 ' + screen.clientWidth + ' ' + screen.clientHeight);
-    var fc = relRect($('flow-card'));
-    var center = { x: fc.cx, y: fc.top + fc.height / 2 };
-    var pts = ids.map(seatPoint);
-    if (pts.some(function (p) { return !p; })) { clearChain(); return; }
-    var fallback2d = !(window.GP3D && window.GP3DReady);
-    for (var i = 0; i < pts.length - 1; i++) {
-      var a = pts[i], b = pts[i + 1], last = i === pts.length - 2;
-      var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      var cxp = mx + (center.x - mx) * 0.45, cyp = my + (center.y - my) * 0.45;
-      var path = document.createElementNS(NS, 'path');
-      path.setAttribute('d', 'M' + a.x + ',' + a.y + ' Q' + cxp + ',' + cyp + ' ' + b.x + ',' + b.y);
-      /* without WebGL there is no 3D crawling trail, so the newest chain
-         segment itself crawls (dashed, animated) in the fallback */
-      path.setAttribute('class', last ? ('ch-seg ch-last' + (fallback2d ? ' ch-crawl' : '')) : 'ch-seg ch-old');
-      path.setAttribute('marker-end', last ? 'url(#ch-arrow)' : 'url(#ch-arrow-old)');
-      if (!last) {
-        /* older segments fade with age so the newest pass stands out */
-        var age = (pts.length - 2) - i;
-        path.style.opacity = String(Math.max(0.15, 0.52 - age * 0.13));
-      }
-      layer.appendChild(path);
-      /* order badge at the quadratic midpoint */
-      var qx = 0.25 * a.x + 0.5 * cxp + 0.25 * b.x;
-      var qy = 0.25 * a.y + 0.5 * cyp + 0.25 * b.y;
-      var circ = document.createElementNS(NS, 'circle');
-      circ.setAttribute('cx', qx); circ.setAttribute('cy', qy); circ.setAttribute('r', 8);
-      circ.setAttribute('class', last ? 'ch-badge ch-last' : 'ch-badge ch-old');
-      if (!last) circ.style.opacity = String(Math.max(0.2, 0.6 - age * 0.14));
-      layer.appendChild(circ);
-      var tx = document.createElementNS(NS, 'text');
-      tx.setAttribute('x', qx); tx.setAttribute('y', qy + 3.5);
-      tx.setAttribute('class', 'ch-num');
-      tx.textContent = String(i + 1);
-      layer.appendChild(tx);
-    }
-    pts.forEach(function (p, i) {
-      var dot = document.createElementNS(NS, 'circle');
-      dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y); dot.setAttribute('r', i === pts.length - 1 ? 4.5 : 3.2);
-      dot.setAttribute('class', 'ch-dot');
-      layer.appendChild(dot);
-    });
-  }
-  setInterval(drawChain, 300);
-  window.addEventListener('resize', function () { chainSig = ''; drawChain(); });
 
   /* ---------- pass trails for every player (3D table) ----------
      The crawling chevron trail on the 3D table is not only for my own
@@ -411,9 +331,8 @@
      tabletop, scrolling toward the targeted seat (GP3D.setAim). The
      SVG below is only the no-WebGL fallback; it also runs along the
      table band (near edge -> far edge under the seat), not up to the
-     figure's head. Deliberately unlike the chain arrows above (thin
-     solid gold history lines): thick, dashed, animated, lamplight gold,
-     and present only while a target is hovered / being confirmed. */
+     figure's head. Thick, dashed, animated bright orange, and present
+     only while a target is hovered / being confirmed. */
   var aimSvg = document.createElementNS(NS, 'svg');
   aimSvg.id = 'aim-svg';
   screen.appendChild(aimSvg);
@@ -479,7 +398,9 @@
     }
     var hp = (window.GP3D && window.GP3D.headPoints) ? window.GP3D.headPoints() : null;
     var hpSig = (hp && hp[0]) ? hp[0].x.toFixed(3) + ',' + hp[0].y.toFixed(3) : 'no3d';
-    var sig = others.map(function (p) { return p.id + ':' + p.name; }).join(';') +
+    var sig = others.map(function (p) {
+      return p.id + ':' + p.name + ':' + p.handCount + ':' + (p.front ? p.front.length : 0);
+    }).join(';') +
       '|turn:' + (turnId || '') + '|hp:' + hpSig + '|' + screen.clientWidth + 'x' + screen.clientHeight;
     if (sig === seatUiSig) return;
     seatUiSig = sig;
@@ -499,6 +420,13 @@
       nm.className = 'seat-name' + (p.id === turnId ? ' turn' : '');
       nm.textContent = p.name;
       zone.appendChild(nm);
+      /* v1.2.7: the counts the chips row carried (hand / front) live
+         under the name label; CSS shows this sub-line only on phone
+         widths, where the chips row itself is hidden */
+      var sub = document.createElement('span');
+      sub.className = 'seat-sub';
+      sub.textContent = '手札' + p.handCount + '枚・場' + (p.front ? p.front.length : 0) + '枚';
+      zone.appendChild(sub);
       zone.addEventListener('pointerdown', function () {
         var vv = getView();
         if (!vv || !vv.players) return;

@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.2.6 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.2.6';
+/* ゴキブリポーカー v1.2.7 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.2.7';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

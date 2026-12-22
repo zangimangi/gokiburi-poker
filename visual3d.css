@@ -28,15 +28,9 @@ body.has3d #bottom-row::before{display:none}
 /* when another player's call is in a bubble, the central result word steps back */
 body.with-call #reveal-word{font-size:calc(var(--u)*24);opacity:.85;text-shadow:1px 2px #21150d}
 @keyframes bubble-pop{from{transform:translateX(-50%) rotate(-1.2deg) scale(.55);opacity:.4}to{transform:translateX(-50%) rotate(-1.2deg) scale(1);opacity:1}}
-/* ---- pass-chain arrows over the table ---- */
-#chain-svg{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;overflow:visible}
-#chain-svg .ch-seg{fill:none;stroke-linecap:round}
-#chain-svg .ch-old{stroke:#b9a888;stroke-width:2;opacity:.55}
-#chain-svg .ch-last{stroke:#e8c877;stroke-width:3.5;filter:drop-shadow(0 2px 2px rgba(0,0,0,.65))}
-#chain-svg .ch-badge.ch-old{fill:#4a3a24;stroke:#b9a888;stroke-width:1}
-#chain-svg .ch-badge.ch-last{fill:#6a4a16;stroke:#e8c877;stroke-width:1.5}
-#chain-svg .ch-num{fill:#ffeec2;font-size:10px;font-weight:800;text-anchor:middle}
-#chain-svg .ch-dot{fill:#e8c877;stroke:#241605;stroke-width:1.5}
+/* ---- (v1.2.7) the airborne pass-chain arrows (#chain-svg) were
+   removed: pass movement is shown only by the trails crawling on the
+   3D tabletop and the target-selection aim arrow ---- */
 #flow-card.slide-in{animation:slide-in .38s cubic-bezier(.18,.72,.25,1) both}
 #reveal-card .cardface{animation:flip-in .3s ease-out both;transform-origin:center}
 @keyframes slide-in{from{transform:perspective(640px) translateX(-58px) translateY(-10px) rotateY(30deg) rotateX(10deg);opacity:0}65%{transform:perspective(640px) translateX(4px) rotateY(-5deg);opacity:1}to{transform:perspective(640px);opacity:1}}
@@ -147,8 +141,7 @@ body.texui #stamp-panel{background-image:var(--tex-paper);background-size:170px;
 #table-card .table-face,#table-card .table-back{width:calc(var(--u)*70);height:calc(var(--u)*92);transform:perspective(520px) rotateX(48deg) rotate(-3deg);box-shadow:0 16px 20px rgba(0,0,0,.55)}
 #table-card .table-face svg{width:calc(var(--u)*44);height:calc(var(--u)*44)}
 /* target-selection arrow: thick orange-red dashed arrow crawling over
-   the table to the targeted seat. Distinct from the thin gold chain
-   arrows (history) in color, weight, animation and timing. */
+   the table to the targeted seat (no-WebGL fallback for the 3D trail) */
 #aim-svg{position:absolute;inset:0;width:100%;height:100%;z-index:33;pointer-events:none}
 #aim-svg .aim-edge{fill:none;stroke:rgba(26,10,2,.8);stroke-width:13;stroke-linecap:round}
 #aim-svg .aim-line{fill:none;stroke:#ff6a2a;stroke-width:8;stroke-linecap:round;stroke-dasharray:15 10;animation:aimcrawl .45s linear infinite}
@@ -286,15 +279,7 @@ body.dev-on #timer-watch{top:calc(var(--u)*38 + env(safe-area-inset-top, 0px))}
    signboards, on top of the faceted paper texture */
 .popup-box,.overlay-box,.install-box{clip-path:polygon(calc(var(--u)*11) 0,100% 0,100% calc(100% - calc(var(--u)*11)),calc(100% - calc(var(--u)*11)) 100%,0 100%,0 calc(var(--u)*11))}
 #stamp-panel{clip-path:polygon(calc(var(--u)*8) 0,100% 0,100% calc(100% - calc(var(--u)*8)),calc(100% - calc(var(--u)*8)) 100%,0 100%,0 calc(var(--u)*8))}
-/* arrows: bright orange-red everywhere (item 3); the newest chain
-   segment crawls in the 2D fallback, older ones fade with age (item 2) */
-#chain-svg .ch-last{stroke:#ff7a30}
-#chain-svg .ch-old{stroke:#c99b7d}
-#chain-svg .ch-badge.ch-last{fill:#7a3408;stroke:#ff7a30}
-#chain-svg .ch-badge.ch-old{fill:#4a3423;stroke:#b0836a}
-#chain-svg .ch-dot{fill:#ff7a30}
-#chain-svg .ch-crawl{stroke-dasharray:9 6;animation:chcrawl .5s linear infinite}
-@keyframes chcrawl{to{stroke-dashoffset:-15}}
+/* aim arrow: bright orange-red (item 3) */
 #aim-svg .aim-line{stroke:#ff7a30}
 #aim-svg .aim-ring{stroke:#ff7a30}
 #aim-svg .aim-dot{fill:#ff7a30;stroke:#2e1408}
@@ -327,3 +312,19 @@ body.dev-on #timer-watch{top:calc(var(--u)*38 + env(safe-area-inset-top, 0px))}
 .hist-pending{opacity:.78}
 .hist-empty{font-size:max(12px,calc(var(--u)*13))}
 #history-popup-close{width:100%}
+
+/* ---- v1.2.7 ---- */
+/* seat zones stack the name label and the counts sub-line vertically */
+.seat-zone{flex-direction:column;align-items:center;justify-content:flex-start}
+/* per-opponent counts under the seat name label. This carries the
+   hand/front counts the chips row had; it is shown only on phone
+   widths, where the chips row itself is hidden (see the media query) */
+.seat-sub{display:none;margin-top:calc(var(--u)*3);background:rgba(10,5,2,.72);color:#e8dcbb;font-weight:700;font-size:max(10px,calc(var(--u)*11));padding:calc(var(--u)*1) calc(var(--u)*7);border-radius:3px;text-shadow:0 1px 2px rgba(0,0,0,.9);white-space:nowrap}
+/* phone layout (same max-width:700px breakpoint as the rotate
+   overlay): the chips header row at the top of the game screen is
+   removed. The figures' name labels gain the counts sub-line, and
+   tapping a figure still opens that player's front popup */
+@media (max-width:700px){
+  #others-row{display:none}
+  .seat-sub{display:block}
+}

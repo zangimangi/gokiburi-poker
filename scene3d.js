@@ -1,4 +1,4 @@
-/* ゴキブリポーカー v1.2.6 — real low-poly 3D background (Three.js r128).
+/* ゴキブリポーカー v1.2.7 — real low-poly 3D background (Three.js r128).
    A dirty hut interior rendered at low internal resolution with vertex
    snapping, flat-shaded primitive-built figures seated around a table.
    DOM UI stays on top; this layer never intercepts input. */
@@ -528,6 +528,161 @@
     trailCur = null; trailPast = [];
   }
 
+  /* ---------- ambient creatures (v1.2.7, item 3) ----------
+     Background life in the hut, kept small, slow and infrequent so it
+     never competes with the cards, bubbles or trails: a cockroach
+     scuttles across the tabletop now and then, a rat crosses the
+     floor, and a fly orbits the lamp. Each runs on its own random
+     schedule with a random path, built from the same flat-shaded
+     primitives as the figures — real-ish proportions, no cartoon
+     faces, no cast shadows. */
+  function buildRoach() {
+    var g = new THREE.Group();
+    var shell = lam({ color: 0x4a2a12 });
+    var dark = lam({ color: 0x2c1a0c });
+    var body = mesh(new THREE.SphereGeometry(0.085, 7, 5), shell, 0, 0.028, 0, false, false);
+    body.scale.set(0.72, 0.38, 1.25); g.add(body);
+    g.add(mesh(new THREE.SphereGeometry(0.042, 6, 4), dark, 0, 0.026, 0.115, false, false));
+    [-1, 1].forEach(function (s) {
+      [-0.055, 0.005, 0.06].forEach(function (zo, i) {
+        var leg = mesh(new THREE.BoxGeometry(0.11, 0.012, 0.018), dark, s * 0.085, 0.014, zo, false, false);
+        leg.rotation.z = s * 0.5; leg.rotation.y = (i - 1) * 0.5;
+        g.add(leg);
+      });
+      var an = mesh(new THREE.CylinderGeometry(0.0035, 0.002, 0.13, 4), dark, s * 0.03, 0.045, 0.17, false, false);
+      an.rotation.x = 1.15; an.rotation.z = s * 0.35;
+      g.add(an);
+    });
+    return g;
+  }
+  function buildRat() {
+    var g = new THREE.Group();
+    var fur = lam({ color: 0x5a4a3c });
+    var furD = lam({ color: 0x40342a });
+    var body = mesh(new THREE.SphereGeometry(0.16, 7, 5), fur, 0, 0.15, 0, false, false);
+    body.scale.set(0.78, 0.72, 1.5); g.add(body);
+    var head = mesh(new THREE.ConeGeometry(0.085, 0.22, 6), fur, 0, 0.13, 0.30, false, false);
+    head.rotation.x = Math.PI / 2 - 0.15; g.add(head);
+    [-1, 1].forEach(function (s) {
+      var ear = mesh(new THREE.CircleGeometry(0.045, 6), furD, s * 0.075, 0.235, 0.16, false, false);
+      ear.rotation.y = s * 0.4; g.add(ear);
+      [-0.14, 0.14].forEach(function (zo) {
+        g.add(mesh(new THREE.BoxGeometry(0.05, 0.03, 0.09), furD, s * 0.09, 0.015, zo, false, false));
+      });
+    });
+    /* tail: a chain of thinning segments that sways while running */
+    var tail = new THREE.Group(); tail.position.set(0, 0.13, -0.22);
+    var skinM = lam({ color: 0x8a6a58 });
+    for (var i = 0; i < 5; i++) {
+      var r = 0.016 - i * 0.0022;
+      var tm = mesh(new THREE.CylinderGeometry(r * 0.8, r, 0.11, 5), skinM, Math.sin(i * 0.5) * 0.03, -i * 0.008, -0.05 - i * 0.095, false, false);
+      tm.rotation.x = Math.PI / 2 - 0.18;
+      tail.add(tm);
+    }
+    g.add(tail);
+    g.userData.tail = tail;
+    return g;
+  }
+  function buildFly() {
+    var g = new THREE.Group();
+    var body = mesh(new THREE.SphereGeometry(0.032, 6, 4), lam({ color: 0x1f1a14 }), 0, 0, 0, false, false);
+    body.scale.set(0.8, 0.75, 1.3); g.add(body);
+    var wingMat = new THREE.MeshBasicMaterial({ color: 0xcfd8dc, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
+    var wings = [];
+    [-1, 1].forEach(function (s) {
+      var wgeo = new THREE.PlaneGeometry(0.06, 0.032);
+      wgeo.translate(s * 0.032, 0, 0);
+      var w = new THREE.Mesh(wgeo, wingMat);
+      w.position.set(0, 0.02, -0.005);
+      w.rotation.x = -Math.PI / 2 + 0.35;
+      g.add(w); wings.push(w);
+    });
+    g.userData.wings = wings;
+    return g;
+  }
+  var ambient = [];
+  function addAmbient(build, kind, firstGap) {
+    var g = build();
+    g.visible = false;
+    scene.add(g);
+    var a = { kind: kind, g: g, active: false, nextAt: firstGap, t: 0, dur: 1, from: null, ctrl: null, to: null, seed: 0, r: 0.4 };
+    ambient.push(a);
+    return a;
+  }
+  var roachA = addAmbient(buildRoach, 'roach', 5 + Math.random() * 8);
+  var ratA = addAmbient(buildRat, 'rat', 12 + Math.random() * 12);
+  var flyA = addAmbient(buildFly, 'fly', 4 + Math.random() * 6);
+  function tableEdgePoint() {
+    var a = Math.random() * Math.PI * 2;
+    return new THREE.Vector3(TABLE.x + Math.sin(a) * 2.45, TABLE.topY + 0.012, TABLE.z + Math.cos(a) * 1.45);
+  }
+  function startAmbient(a) {
+    a.active = true; a.t = 0; a.g.visible = true;
+    if (a.kind === 'roach') {
+      a.from = tableEdgePoint(); a.to = tableEdgePoint();
+      a.ctrl = new THREE.Vector3(
+        (a.from.x + a.to.x) / 2 + (Math.random() - 0.5) * 0.8, a.from.y,
+        (a.from.z + a.to.z) / 2 + (Math.random() - 0.5) * 0.5);
+      a.dur = Math.max(1.2, a.from.distanceTo(a.to) / 0.85);
+    } else if (a.kind === 'rat') {
+      var side = Math.random() < 0.5 ? -1 : 1;
+      var z1 = -3.4 + Math.random() * 4.4, z2 = -3.4 + Math.random() * 4.4;
+      a.from = new THREE.Vector3(side * 6.9, 0, z1);
+      a.to = new THREE.Vector3(-side * 6.9, 0, z2);
+      a.ctrl = new THREE.Vector3(0, 0, (z1 + z2) / 2 + (Math.random() - 0.5) * 1.2);
+      a.dur = a.from.distanceTo(a.to) / 2.3;
+    } else { /* fly: orbits the lamp bulb for a few seconds */
+      a.dur = 4 + Math.random() * 5;
+      a.seed = Math.random() * 100;
+      a.r = 0.34 + Math.random() * 0.26;
+    }
+    if (a.kind !== 'fly') a.g.position.copy(a.from);
+  }
+  function stopAmbient(a, now) {
+    a.active = false; a.g.visible = false;
+    var gap = a.kind === 'roach' ? 10 + Math.random() * 18
+      : a.kind === 'rat' ? 18 + Math.random() * 26
+      : 12 + Math.random() * 18;
+    a.nextAt = now + gap;
+  }
+  var ambTmp = new THREE.Vector3(), ambTmp2 = new THREE.Vector3();
+  function quadAt(a, u, out) {
+    var w0 = (1 - u) * (1 - u), w1 = 2 * (1 - u) * u, w2 = u * u;
+    out.set(
+      w0 * a.from.x + w1 * a.ctrl.x + w2 * a.to.x, a.from.y,
+      w0 * a.from.z + w1 * a.ctrl.z + w2 * a.to.z);
+    return out;
+  }
+  function updateAmbient(now, dt) {
+    for (var i = 0; i < ambient.length; i++) {
+      var a = ambient[i];
+      if (!a.active) { if (now >= a.nextAt) startAmbient(a); else continue; }
+      a.t += dt;
+      var u = a.t / a.dur;
+      if (u >= 1) { stopAmbient(a, now); continue; }
+      if (a.kind === 'fly') {
+        var tt = now * 6.2 + a.seed;
+        a.g.position.set(
+          Math.cos(tt) * a.r + Math.sin(now * 23 + a.seed) * 0.03,
+          2.82 + Math.sin(now * 4.7 + a.seed) * 0.13 + Math.sin(now * 31) * 0.012,
+          TABLE.z + Math.sin(tt) * a.r * 0.85);
+        a.g.rotation.y = -tt;
+        var ws = a.g.userData.wings || [];
+        for (var wi = 0; wi < ws.length; wi++) ws[wi].rotation.z = Math.sin(now * 90 + wi * 2.4) * 0.55;
+      } else {
+        quadAt(a, u, ambTmp);
+        quadAt(a, Math.min(1, u + 0.02), ambTmp2);
+        a.g.position.copy(ambTmp);
+        a.g.position.y = a.from.y + (a.kind === 'roach'
+          ? Math.abs(Math.sin(now * 26)) * 0.004
+          : Math.abs(Math.sin(now * 13)) * 0.012);
+        a.g.rotation.y = Math.atan2(ambTmp2.x - ambTmp.x, ambTmp2.z - ambTmp.z);
+        if (a.kind === 'roach') a.g.rotation.y += Math.sin(now * 9) * 0.06;
+        if (a.kind === 'rat' && a.g.userData.tail) a.g.userData.tail.rotation.y = Math.sin(now * 7) * 0.18;
+      }
+    }
+  }
+
   /* ---------- loop ---------- */
   var clock = new THREE.Clock();
   var firstFrame = true;
@@ -550,6 +705,7 @@
       /* the newest pass trail crawls toward its receiver */
       trailCur.userData.tex.offset.x -= dt * 1.7;
     }
+    updateAmbient(t, dt);
     if (aimGroup.visible) {
       /* chevrons crawl toward the targeted seat */
       chevTex.offset.x -= dt * 1.7;
@@ -563,9 +719,9 @@
       }
     }
     renderer.render(scene, camera);
-    /* projected head positions (fractions of the window) so DOM bubbles,
-       name labels and chain arrows can anchor to the real figures even
-       after the camera moved closer to the table */
+    /* projected head positions (fractions of the window) so DOM bubbles
+       and name labels can anchor to the real figures even after the
+       camera moved closer to the table */
     headPts = figures.map(function (f) {
       var v = new THREE.Vector3(0, 1.88, 0.05);
       f.g.localToWorld(v);
@@ -581,7 +737,13 @@
     setTrail: setTrail, clearTrails: clearTrails,
     headPoints: function () { return headPts; },
     trailState: function () { return { active: !!trailCur, past: trailPast.length }; },
-    aimState: function () { return { visible: aimGroup.visible, idx: aimIdxCur }; }
+    aimState: function () { return { visible: aimGroup.visible, idx: aimIdxCur }; },
+    ambientState: function () { return { roach: roachA.active, rat: ratA.active, fly: flyA.active }; },
+    spawnAmbient: function (kind) {
+      for (var i = 0; i < ambient.length; i++) {
+        if (ambient[i].kind === kind && !ambient[i].active) startAmbient(ambient[i]);
+      }
+    }
   };
   setSeats(['#e4572e', '#2e86e4', '#3fae4a', '#d9a41c']);
   tick();
