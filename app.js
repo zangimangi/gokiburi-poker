@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.2.2 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.2.2';
+/* ゴキブリポーカー v1.2.3 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.2.3';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -15,7 +15,6 @@ const STAMP_ART = [
 ];
 const STAMP_LABELS = ['ニヤリ','ギモン','笑い','ウインク','キメ','うんち'];
 const REVEAL_MS = 3000, RECONNECT_MS = 60000;
-const HAND_STACK_THRESHOLD = 13; // 手札がこの枚数以上なら種類別スタック表示に切り替える
 
 /* ---------- カード絵 (ローポリSVG, 種類ごとに形・色固定) ---------- */
 const ART = {
@@ -742,18 +741,26 @@ function countsHtml(front, danger) {
   return html || '<span class="mini">なし</span>';
 }
 
-/* 自分の場: 極小アイコンではなく、手札と同じカード面（名前入り）の小型カードで並べる */
-function frontCardsHtml(front) {
+/* 場の表示（自分の場・相手の場ポップアップ共通）:
+   一行一種類。小型カードを重ねたデザイン＋種類名＋枚数を文字で出す */
+function frontRowsHtml(front) {
   const c = {};
   front.forEach(t => { c[t] = (c[t] || 0) + 1; });
   const kinds = Object.keys(c).length;
-  let html = '<div class="front-cards">';
+  let html = '<div class="front-rows">';
   L.TYPES.forEach(t => {
     if (!c[t]) return;
     const isDanger = c[t] >= 3 || kinds >= 7;
-    html += '<div class="front-card' + (isDanger ? ' is-danger' : '') + '">' +
-      cardFaceHtml(t).replace('class="cardface"', 'class="cardface front-face"') +
-      (c[t] > 1 ? '<span class="stack-badge">×' + c[t] + '</span>' : '') + '</div>';
+    const shown = Math.min(c[t], 4);
+    let cards = '';
+    for (let i = 0; i < shown; i++) {
+      cards += '<span class="mini-card" style="z-index:' + (i + 1) + '">' +
+        cardFaceHtml(t).replace('class="cardface"', 'class="cardface front-face"') + '</span>';
+    }
+    html += '<div class="front-row2' + (isDanger ? ' is-danger' : '') + '">' +
+      '<span class="overlap">' + cards + '</span>' +
+      '<span class="fr-name">' + L.TYPE_NAMES[t] + '</span>' +
+      '<span class="fr-count">×' + c[t] + '</span></div>';
   });
   return html + '</div>';
 }
@@ -768,13 +775,20 @@ function renderGame() {
   if (!$('play-popup').classList.contains('hidden') && !mine) {
     $('play-popup').classList.add('hidden'); passStep = null; resetSel();
   }
+  /* 判定ポップアップ: 自分の判定ターンが始まったら自動で開き、
+     ターンが終わったら閉じる。途中で閉じても同じターンでは自動で開き直さない */
+  const myDecideNow = isMyDecideTurn();
+  if (myDecideNow && !renderGame._wasDecide) judgeOpen = true;
+  if (!myDecideNow) judgeOpen = false;
+  renderGame._wasDecide = myDecideNow;
   screen.classList.toggle('my-turn', mine); if (mine) screen.style.setProperty('--mycolor', colorOf(v.myId));
   const activeKey = v.current && [v.current.from,v.current.to,v.current.declared,(v.current.actors||[]).length].join('|');
   if (activeKey && activeKey !== renderGame._currentKey) { const d=$('decl-overlay'); $('decl-big').textContent=L.TYPE_NAMES[v.current.declared]+'！'; d.classList.remove('hidden'); setTimeout(()=>d.classList.add('hidden'),900); }
   const wasMine=!!renderGame._mine; if(mine&&!wasMine) playSe('knock'); renderGame._mine=mine;
   renderGame._currentKey = activeKey;
-  /* 上段: 他プレイヤー */
+  /* 上段: 他プレイヤー（5人以上＝相手4人以上ではチップを小さくする） */
   const others = $('others-row');
+  others.classList.toggle('many', v.players.length - 1 >= 4);
   const stampSigOf = p => { const s = v.stamps && v.stamps[p.id]; return s && s.until > Date.now() ? s.idx : '-'; };
   const othersSig = v.players.filter(p => p.id !== v.myId).map(p =>
     [p.id, p.name, p.handCount, p.front.join(','), p.connected ? 1 : 0, stampSigOf(p)].join(':')).join(';') +
@@ -843,7 +857,7 @@ function renderGame() {
   const myFrontSig = v.myFront.join(',') + '|stamp:' + (myStampActive ? myStamp.idx : '-');
   if (regionChanged('myfront', myFrontSig)) {
     let fh = '<h4>自分の場（' + v.myFront.length + '枚）</h4>';
-    fh += v.myFront.length === 0 ? '<div>まだありません</div>' : frontCardsHtml(v.myFront);
+    fh += v.myFront.length === 0 ? '<div>まだありません</div>' : frontRowsHtml(v.myFront);
     mf.innerHTML = fh;
     /* 自分のスタンプも visual3d.js が吹き出しで表示する */
   }
@@ -853,38 +867,31 @@ function renderGame() {
   v.myHand.forEach(t => { handMap[t] = (handMap[t] || 0) + 1; });
   const handSig = v.myHand.join(',') + '|turn:' + (isMyPlayTurn() ? 1 : 0) + '|sel:' + (sel.card || '') + '|' + sel.mode;
   if (regionChanged('myhand', handSig)) {
-  if (v.myHand.length >= HAND_STACK_THRESHOLD) {
-    /* 枚数が多いときは種類別スタック表示（扇状だと画面を圧迫するため） */
-    const stackTypes = L.TYPES.filter(t => handMap[t]);
-    const availW = Math.max(140, mh.clientWidth - 10);
-    const gapPx = 6, k = stackTypes.length;
-    const uS = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 1;
-    const w = Math.max(30, Math.min(Math.floor(52 * uS), Math.floor((availW - gapPx * (k - 1)) / k)));
-    const hgt = Math.round(w * 64 / 50);
-    let sh = '<h4>自分の手札（' + v.myHand.length + '枚）</h4><div class="hand-stacks">';
-    stackTypes.forEach(t => {
-      sh += '<div class="hand-stack' + (isMyPlayTurn() && sel.card === t ? ' selected' : '') + '" data-type="' + t + '" style="width:' + w + 'px">' +
-        cardFaceHtml(t).replace('class="cardface"', 'class="cardface stack-face" style="width:' + w + 'px;height:' + hgt + 'px"') +
-        '<span class="stack-badge">×' + handMap[t] + '</span></div>';
-    });
-    mh.innerHTML = sh + '</div>';
-    mh.querySelectorAll('.hand-stack').forEach(el => el.addEventListener('pointerdown', () => {
-      if (!isMyPlayTurn()) return;
-      playSe('select'); sel.card = el.dataset.type; sel.declared = el.dataset.type;
-      openPlayDeclare(el.dataset.type);
-    }));
-  } else {
-  let hh = '<h4>自分の手札（' + v.myHand.length + '枚）</h4><div class="fan-wrap">';
-  const ordered = L.TYPES.flatMap(t => v.myHand.filter(x => x === t));
-  const uScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 1;
-  const cardW = 52 * uScale;
+  /* 一人称で「手に持った」扇状表示。全枚数で扇を維持するため、種類ごとに
+     1グループとし、同種は最大3枚まで少しずらして重ね、枚数バッジを付ける。
+     グループ数が増えるほどカードを小さくし、横幅に収める。
+     カーソルを合わせたグループは .fan-lift が浮き上がって強調される（CSS）。 */
+  const fanTypes = L.TYPES.filter(t => handMap[t]);
+  const k = Math.max(1, fanTypes.length);
+  const uS = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 1;
   const availW = Math.max(140, mh.clientWidth - 10);
-  const totalW = ordered.length * cardW;
-  const spread = Math.min(40, ordered.length * 3.2), overlap = ordered.length > 1 ? Math.min(cardW * .72, Math.max(0, (totalW - Math.min(totalW, availW)) / (ordered.length - 1))) : 0;
-  const selectedIndex = isMyPlayTurn() ? ordered.findIndex(t => t === sel.card) : -1;
-  ordered.forEach((t, i) => {
-    const angle = ordered.length > 1 ? -spread / 2 + spread * i / (ordered.length - 1) : 0;
-    hh += '<div class="fan-card' + (i === selectedIndex ? ' selected' : '') + '" data-type="' + t + '" style="transform:rotate(' + angle + 'deg);margin-left:' + (i ? -overlap : 0) + 'px;z-index:' + (i === selectedIndex ? 5 : i + 1) + '">' + cardFaceHtml(t).replace('class="cardface"', 'class="cardface fan-face"') + '</div>';
+  const cw = Math.max(34, Math.min(Math.floor(58 * uS), Math.floor(availW / k * 1.5)));
+  const ch = Math.round(cw * 76 / 58);
+  const spread = Math.min(48, k * 8);
+  let hh = '<h4>自分の手札（' + v.myHand.length + '枚）</h4><div class="fan-wrap held-fan" style="--cw:' + cw + 'px">';
+  fanTypes.forEach((t, gi) => {
+    const angle = k > 1 ? -spread / 2 + spread * gi / (k - 1) : 0;
+    const n = handMap[t];
+    const layers = Math.min(n, 3);
+    let cards = '';
+    for (let li = layers - 1; li >= 0; li--) {
+      cards += '<div class="fan-layer" style="--lx:' + (li * 4) + 'px;--ly:' + (li * -3) + 'px;--lr:' + (li * 3) + 'deg">' +
+        cardFaceHtml(t).replace('class="cardface"', 'class="cardface fan-face" style="width:' + cw + 'px;height:' + ch + 'px"') + '</div>';
+    }
+    const isSel = isMyPlayTurn() && sel.card === t;
+    hh += '<div class="fan-card' + (isSel ? ' selected' : '') + '" data-type="' + t + '" style="--rot:' + angle + 'deg;z-index:' + (isSel ? 40 : gi + 1) + '">' +
+      '<div class="fan-lift" style="width:' + cw + 'px;height:' + ch + 'px">' + cards + '</div>' +
+      (n > 1 ? '<span class="stack-badge">×' + n + '</span>' : '') + '</div>';
   });
   mh.innerHTML = hh + '</div>';
   mh.querySelectorAll('.fan-card').forEach(el => el.addEventListener('pointerdown', () => {
@@ -893,8 +900,8 @@ function renderGame() {
     openPlayDeclare(el.dataset.type);
   }));
   }
-  }
   renderActionPanel();
+  renderJudgePopup();
   renderStamps();
   /* CPU一時停止ボタンは開発者モード＋ホスト＋CPU在席のときだけ出す */
   const cpb = $('btn-cpu-pause');
@@ -918,11 +925,37 @@ function renderGame() {
 }
 
 function openFront(player) {
-  if(!player)return; const counts={}; (player.front||[]).forEach(t=>counts[t]=(counts[t]||0)+1); const kinds=Object.keys(counts).length, body=$('front-popup-body');
-  $('front-popup-title').textContent=player.name+'の場'; body.innerHTML='';
-  L.TYPES.forEach(t=>{if(!counts[t])return;const row=document.createElement('div');row.className='front-row'+((counts[t]>=3||kinds>=7)?' danger':'');row.innerHTML=svgFor(t)+' '+L.TYPE_NAMES[t]+' ×'+counts[t];body.appendChild(row);});
-  const hand=document.createElement('div');hand.textContent='手札 '+player.handCount+'枚';body.appendChild(hand);popupGuard = Date.now(); $('front-popup').classList.remove('hidden');
+  if(!player)return; const body=$('front-popup-body');
+  $('front-popup-title').textContent=player.name+'の場';
+  /* 自分の場と同じ行形式（重なったカード＋名前＋枚数）で相手の場も見せる */
+  body.innerHTML = (player.front && player.front.length)
+    ? frontRowsHtml(player.front)
+    : '<div>まだありません</div>';
+  const hand=document.createElement('div');hand.className='front-hand-count';hand.textContent='手札 '+player.handCount+'枚';body.appendChild(hand);
+  popupGuard = Date.now(); $('front-popup').classList.remove('hidden');
 }
+
+/* ---------- テーブル上のカード（出す／回すカードの一人称表示） ----------
+   選んだカードは手札の表示とは別に、テーブル上に置かれた形で見せる。
+   出す操作中はそのカードの表、回す操作中は（中を見た場合のみ）表、
+   見ていない場合は裏向きで置く。 */
+let tableCardSig = '';
+function syncTableCard() {
+  const el = $('table-card');
+  if (!el) return;
+  let html = '';
+  if (!$('play-popup').classList.contains('hidden') && playStep && playStep.card && isMyPlayTurn()) {
+    html = cardFaceHtml(playStep.card).replace('cardface', 'cardface table-face');
+  } else if (passStep && (passStep.stage === 'declare' || passStep.stage === 'target')) {
+    html = passStep.peeked
+      ? cardFaceHtml(passStep.peeked).replace('cardface', 'cardface table-face')
+      : '<div class="cardback table-back"></div>';
+  }
+  const sig = html ? html.length + html.slice(0, 60) : '';
+  if (sig !== tableCardSig) { tableCardSig = sig; el.innerHTML = html; }
+  el.classList.toggle('hidden', !html);
+}
+setInterval(syncTableCard, 250);
 
 function openPlayDeclare(cardType) {
   playStep = { card: cardType, declared: cardType };
@@ -942,7 +975,16 @@ function buildTargetRow(p, onPick) {
     '<span class="mini' + ((counts[t] >= 3 || kinds >= 7) ? ' danger' : '') + '">' + svgFor(t) + '×' + counts[t] + '</span>').join('');
   row.innerHTML = '<span class="nm" style="--pc:' + PLAYER_COLORS[Math.max(0, view.players.findIndex(x => x.id === p.id)) % PLAYER_COLORS.length] + '"></span><span>手札 ' + p.handCount + '枚</span><span class="front-counts">場 ' + (chips || '<span class="mini">なし</span>') + '</span>';
   row.querySelector('.nm').textContent = p.name;
-  row.addEventListener('pointerdown', () => onPick(p));
+  /* 対象選択は一人称の矢印で席まで示す（visual3d.js の __aimAt）。
+     行に触れた／合わせた時点で矢印を出し、確定タップでは矢印を
+     見せてから少し遅れて送信する（連鎖表示の矢印とは別表現） */
+  row.addEventListener('pointerenter', () => { if (window.__aimAt) window.__aimAt(p.id); });
+  row.addEventListener('pointerdown', () => {
+    if (row.dataset.done) return;
+    row.dataset.done = '1';
+    if (window.__aimAt) window.__aimAt(p.id);
+    setTimeout(() => { if (window.__aimOff) window.__aimOff(); onPick(p); }, 450);
+  });
   return row;
 }
 function openPlayTarget() {
@@ -953,6 +995,35 @@ function openPlayTarget() {
       playSe('pass'); $('play-popup').classList.add('hidden'); resetSel();
     }));
   });
+}
+
+/* ---------- 判定ポップアップ（本当／嘘／回す） ----------
+   自分の判定ターンではポップアップで判定する。プレイヤーは自由に
+   閉じて場を確認し、操作パネルのボタンからいつでも開き直せる。
+   制限時間はホスト側で従来どおり進み、時間切れ時は renderGame の
+   ガード（自分の番でなければ閉じる）でポップアップも閉じられる。 */
+let judgeOpen = false;
+function renderJudgePopup() {
+  const jp = $('judge-popup');
+  if (!jp) return;
+  if (!isMyDecideTurn() || !judgeOpen) { jp.classList.add('hidden'); return; }
+  const v = view, cur = v.current;
+  const sig = [cur.from, cur.declared, cur.canPass ? 1 : 0, (cur.actors || []).length].join('|');
+  if (regionChanged('judge', sig)) {
+    const from = v.players.find(p => p.id === cur.from);
+    $('judge-popup-title').textContent = (from ? from.name : '?') + ' の宣言「' + L.TYPE_NAMES[cur.declared] + '」';
+    const body = $('judge-popup-body');
+    body.innerHTML =
+      '<button id="judge-true" class="btn primary">本当</button>' +
+      '<button id="judge-false" class="btn primary">嘘</button>' +
+      (cur.canPass ? '<button id="judge-pass" class="btn">回す</button>'
+                   : '<div class="panel-label">回せる相手がいないため判定必須</div>');
+    $('judge-true').addEventListener('pointerdown', () => { judgeOpen = false; jp.classList.add('hidden'); sendAction({ t: 'judge', claimTrue: true }); resetSel(); });
+    $('judge-false').addEventListener('pointerdown', () => { judgeOpen = false; jp.classList.add('hidden'); sendAction({ t: 'judge', claimTrue: false }); resetSel(); });
+    const pb = $('judge-pass');
+    if (pb) pb.addEventListener('pointerdown', () => { judgeOpen = false; jp.classList.add('hidden'); openPassPopup(); });
+  }
+  jp.classList.remove('hidden');
 }
 
 /* ---------- 回すフロー（出す操作と同じポップアップ連鎖に統一） ----------
@@ -1043,7 +1114,7 @@ function renderActionPanel() {
      ボタンの反応も click ではなく pointerdown で受ける（項目1の対策） */
   let apSig;
   if (isMyPlayTurn()) apSig = 'play-label';
-  else if (isMyDecideTurn()) apSig = 'decide|' + (v.current.canPass ? 1 : 0);
+  else if (isMyDecideTurn()) apSig = 'decide|' + (v.current.canPass ? 1 : 0) + '|' + (judgeOpen ? 1 : 0);
   else apSig = 'idle|' + v.gamePhase;
   if (!regionChanged('action', apSig)) return;
   if (isMyPlayTurn()) {
@@ -1051,15 +1122,10 @@ function renderActionPanel() {
     return;
   }
   if (isMyDecideTurn()) {
-    const canPass = v.current.canPass;
+    /* 判定はポップアップで行う。閉じている間はここから開き直せる */
     ap.innerHTML = '<div class="panel-label">宣言は本当か嘘か、または回す</div>' +
-      '<button id="act-true" class="btn primary">本当</button>' +
-      '<button id="act-false" class="btn primary">嘘</button>' +
-      (canPass ? '<button id="act-pass" class="btn">回す</button>' : '<div class="panel-label">回せる相手がいないため判定必須</div>');
-    $('act-true').addEventListener('pointerdown', () => { sendAction({ t: 'judge', claimTrue: true }); resetSel(); });
-    $('act-false').addEventListener('pointerdown', () => { sendAction({ t: 'judge', claimTrue: false }); resetSel(); });
-    const pb = $('act-pass');
-    if (pb) pb.addEventListener('pointerdown', () => { openPassPopup(); });
+      '<button id="act-open-judge" class="btn primary">' + (judgeOpen ? '判定を表示中' : '判定する') + '</button>';
+    $('act-open-judge').addEventListener('pointerdown', () => { judgeOpen = true; renderJudgePopup(); renderGame(); });
     return;
   }
   ap.innerHTML = '<div class="panel-label">' + (v.gamePhase === 'reveal' ? '公開中…' : '他のプレイヤーの番です') + '</div>';
@@ -1083,15 +1149,25 @@ function renderStamps() {
   const bar = $('stamp-bar');
   if (bar.dataset.built) return;
   bar.dataset.built = '1';
-  bar.innerHTML = '<span class="stamp-label">スタンプ</span>' + STAMP_ART.map((s, i) => '<button data-stamp="' + i + '">' + s + '<span class="stamp-name">' + STAMP_LABELS[i] + '</span></button>').join('') +
+  /* スタンプは常時表示せず、下部のタブを押したときだけパネルを展開する */
+  bar.innerHTML = '<button id="stamp-tab" class="stamp-tab" aria-expanded="false">スタンプ ▸</button>' +
+    '<div id="stamp-panel" class="hidden">' + STAMP_ART.map((s, i) => '<button data-stamp="' + i + '">' + s + '<span class="stamp-name">' + STAMP_LABELS[i] + '</span></button>').join('') + '</div>' +
     '<button id="btn-cpu-pause" class="btn small hidden">CPU一時停止</button>' +
     '<button id="btn-leave-game" class="btn small leave-btn">退室</button>';
+  const tab = $('stamp-tab'), panel = $('stamp-panel');
+  const setStampPanel = open => {
+    panel.classList.toggle('hidden', !open);
+    tab.setAttribute('aria-expanded', open ? 'true' : 'false');
+    tab.textContent = open ? 'スタンプ ▾' : 'スタンプ ▸';
+  };
+  tab.addEventListener('click', () => setStampPanel(panel.classList.contains('hidden')));
   $('btn-cpu-pause').addEventListener('click', toggleCpuPause);
   bar.querySelectorAll('[data-stamp]').forEach(b => b.addEventListener('click', () => {
     const now = Date.now();
     if (now < stampCooldownUntil) return;
     stampCooldownUntil = now + 3000;
     sendStamp(parseInt(b.getAttribute('data-stamp'), 10));
+    setStampPanel(false);
     bar.querySelectorAll('[data-stamp]').forEach(x => { x.disabled = true; });
     setTimeout(() => bar.querySelectorAll('[data-stamp]').forEach(x => { x.disabled = false; }), 3000);
   }));
@@ -1188,8 +1264,10 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btn-update-reload').addEventListener('click', () => location.reload());
   $('front-popup-close').addEventListener('click', () => $('front-popup').classList.add('hidden'));
   $('front-popup').addEventListener('click', e => { if (e.target === $('front-popup') && Date.now() - popupGuard > 400) $('front-popup').classList.add('hidden'); });
-  $('play-popup-close').addEventListener('click', () => { $('play-popup').classList.add('hidden'); passStep = null; resetSel(); renderGame(); });
-  $('play-popup').addEventListener('click', e => { if (e.target === $('play-popup') && Date.now() - popupGuard > 400) { $('play-popup').classList.add('hidden'); passStep = null; resetSel(); renderGame(); } });
+  $('play-popup-close').addEventListener('click', () => { $('play-popup').classList.add('hidden'); passStep = null; resetSel(); if (window.__aimOff) window.__aimOff(); if (isMyDecideTurn()) judgeOpen = true; renderGame(); });
+  $('play-popup').addEventListener('click', e => { if (e.target === $('play-popup') && Date.now() - popupGuard > 400) { $('play-popup').classList.add('hidden'); passStep = null; resetSel(); if (window.__aimOff) window.__aimOff(); if (isMyDecideTurn()) judgeOpen = true; renderGame(); } });
+  /* 判定ポップアップは自由に閉じられる（判定は操作パネルから開き直す） */
+  $('judge-popup-close').addEventListener('click', () => { judgeOpen = false; $('judge-popup').classList.add('hidden'); renderGame(); });
   $('btn-leave-confirm').addEventListener('click', doLeave);
   $('btn-leave-cancel').addEventListener('click', () => $('leave-popup').classList.add('hidden'));
   $('leave-popup').addEventListener('click', e => { if (e.target === $('leave-popup') && Date.now() - popupGuard > 400) $('leave-popup').classList.add('hidden'); });

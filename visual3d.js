@@ -1,4 +1,4 @@
-/* ゴキブリポーカー v1.2.2 — DOM integration for the 3D scene:
+/* ゴキブリポーカー v1.2.3 — DOM integration for the 3D scene:
    - syncs 3D seat count / player colors with the game view
    - renders the declaration as a speech bubble from the declarer's seat
      (the central sign overlay itself is hidden by visual-sample4.css)
@@ -339,4 +339,78 @@
   }
   setInterval(drawChain, 300);
   window.addEventListener('resize', function () { chainSig = ''; drawChain(); });
+
+  /* ---------- target-selection arrow (play / pass target picking) ----------
+     A thick, dashed, crawling arrow that runs over the table from the
+     card in front of the player to the seat being targeted. Deliberately
+     unlike the chain arrows above (thin solid gold history lines with
+     order numbers): this one is orange-red, animated, and exists only
+     while a target row is hovered / being confirmed. */
+  var aimSvg = document.createElementNS(NS, 'svg');
+  aimSvg.id = 'aim-svg';
+  screen.appendChild(aimSvg);
+  var aimTargetId = null;
+  function drawAim() {
+    if (!aimTargetId) { if (aimSvg.innerHTML) aimSvg.innerHTML = ''; return; }
+    var v = getView();
+    if (!v || !v.players || !$('screen-game').classList.contains('active')) { aimSvg.innerHTML = ''; return; }
+    var others = othersOf(v);
+    var idx = others.findIndex(function (p) { return p.id === aimTargetId; });
+    if (idx < 0) { aimSvg.innerHTML = ''; return; }
+    var W = screen.clientWidth, H = screen.clientHeight;
+    aimSvg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    var a = headAnchor(idx, others.length);
+    var sx = W * 0.5, sy = H * 0.82;
+    var tx = a.x, ty = a.y + H * 0.10;
+    var cx = (sx + tx) / 2, cy = (sy + ty) / 2 + H * 0.07;
+    var d = 'M' + sx + ' ' + sy + ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + tx + ' ' + ty.toFixed(1);
+    aimSvg.innerHTML =
+      '<defs><marker id="aim-head" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff6a2a" stroke="#2e1408" stroke-width="1"/></marker></defs>' +
+      '<circle class="aim-ring" cx="' + tx + '" cy="' + ty.toFixed(1) + '" r="17"/>' +
+      '<path class="aim-edge" d="' + d + '"/>' +
+      '<path class="aim-line" d="' + d + '" marker-end="url(#aim-head)"/>' +
+      '<circle class="aim-dot" cx="' + sx + '" cy="' + sy + '" r="5"/>';
+  }
+  window.__aimAt = function (id) { aimTargetId = id; drawAim(); };
+  window.__aimOff = function () { aimTargetId = null; if (aimSvg.innerHTML) aimSvg.innerHTML = ''; };
+  setInterval(drawAim, 350);
+
+  /* ---------- seat name labels + touch zones over the 3D figures ----------
+     Each figure gets a name label at its head position; the whole zone
+     is tappable and opens that player's front popup (same as tapping
+     their chip), so the 3D figures themselves act as player UI. */
+  var seatLayer = document.createElement('div');
+  seatLayer.id = 'seat-layer';
+  screen.appendChild(seatLayer);
+  var seatUiSig = '';
+  function updateSeatUi() {
+    var v = getView();
+    var colors = getColors();
+    var others = (v && v.players && $('screen-game').classList.contains('active')) ? othersOf(v) : [];
+    var sig = others.map(function (p) { return p.id + ':' + p.name; }).join(';') + '|' + screen.clientWidth + 'x' + screen.clientHeight;
+    if (sig === seatUiSig) return;
+    seatUiSig = sig;
+    seatLayer.innerHTML = '';
+    others.forEach(function (p, idx) {
+      var a = headAnchor(idx, others.length);
+      var zone = document.createElement('div');
+      zone.className = 'seat-zone';
+      zone.style.left = a.x + 'px';
+      zone.style.top = a.y + 'px';
+      var pidx = v.players.findIndex(function (x) { return x.id === p.id; });
+      zone.style.setProperty('--pc', colors[Math.max(0, pidx) % colors.length] || '#888888');
+      var nm = document.createElement('span');
+      nm.className = 'seat-name';
+      nm.textContent = p.name;
+      zone.appendChild(nm);
+      zone.addEventListener('pointerdown', function () {
+        var vv = getView();
+        if (!vv || !vv.players) return;
+        var pl = vv.players.find(function (x) { return x.id === p.id; });
+        if (pl && typeof window.openFront === 'function') window.openFront(pl);
+      });
+      seatLayer.appendChild(zone);
+    });
+  }
+  setInterval(updateSeatUi, 300);
 })();

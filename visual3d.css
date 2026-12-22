@@ -90,3 +90,75 @@ body.cpu-paused #btn-cpu-pause{background:linear-gradient(#b03a2e,#8e2f24);color
 .play-target-row::after{content:"›";margin-left:auto;font-weight:900;font-size:20px;line-height:1;color:#705235;padding-left:6px}
 .play-target-row:active{transform:translateY(1px)}
 .play-card-info .cardface .cband span{font-size:8px;white-space:nowrap}
+
+/* ---- v1.2.3 ---- */
+/* other players: fixed-size chips up to 4 players total, smaller at 5-6 */
+#others-row{justify-content:center}
+#others-row .other-chip{flex:0 1 calc(var(--u)*172)}
+#others-row.many .other-chip{flex:1 1 0;font-size:max(10px,calc(var(--u)*10.5));padding:calc(var(--u)*2) calc(var(--u)*4)}
+#others-row.many .other-chip .nm{font-size:max(11px,calc(var(--u)*11.5))}
+/* held fan: type groups fanned from below, layers offset like real cards.
+   Hovering (or selecting) a group lifts it out of the fan so the card
+   under the cursor is unmistakable. */
+.fan-card{position:relative;transform:rotate(var(--rot,0deg));transform-origin:50% 135%}
+.fan-card + .fan-card{margin-left:calc(var(--cw,52px) * -0.34)}
+.fan-card.selected{margin-bottom:0}
+.fan-card:hover{z-index:42!important}
+.fan-lift{position:relative;transition:transform .13s ease-out}
+.fan-layer{position:absolute;left:0;top:0;transform:translate(var(--lx,0px),var(--ly,0px)) rotate(var(--lr,0deg))}
+.fan-card .fan-face{box-shadow:0 4px 8px rgba(0,0,0,.45)}
+.fan-card .fan-face svg{width:62%;height:auto}
+.fan-card:hover .fan-lift{transform:translateY(calc(var(--u)*-9))}
+.fan-card.selected .fan-lift{transform:translateY(calc(var(--u)*-13))}
+.fan-card:hover .fan-face{filter:brightness(1.1);box-shadow:0 0 0 2px #e8c877,0 6px 10px rgba(0,0,0,.5)}
+.fan-card.selected .fan-face{filter:brightness(1.08);box-shadow:0 0 0 2px #e8c877,0 6px 10px rgba(0,0,0,.5)}
+.fan-card .stack-badge{top:calc(var(--u)*-7);right:calc(var(--u)*-9)}
+/* front rows: one row per type, overlapping mini cards + name + count.
+   Shared by my front panel and the opponent front popup. */
+.front-rows{display:flex;flex-direction:column;gap:calc(var(--u)*4)}
+.front-row2{display:flex;align-items:center;gap:calc(var(--u)*5)}
+.front-row2 .overlap{display:inline-flex;flex:none}
+.front-row2 .mini-card{display:block;line-height:0}
+.front-row2 .mini-card + .mini-card{margin-left:calc(var(--u)*-17)}
+.front-row2 .front-face{width:calc(var(--u)*24);height:calc(var(--u)*30)}
+.front-row2 .front-face svg{width:calc(var(--u)*15);height:calc(var(--u)*15)}
+.front-row2 .front-face .cband{display:none}
+.front-row2 .fr-name{font-weight:700;white-space:nowrap}
+.front-row2 .fr-count{font-weight:800}
+.front-row2.is-danger .fr-name,.front-row2.is-danger .fr-count{color:#a4161a}
+.front-row2.is-danger .front-face{box-shadow:0 0 0 2px #a4161a}
+.front-hand-count{margin-top:calc(var(--u)*6);font-weight:700}
+/* stamp bar: collapsed behind a tab; the panel opens above the bar */
+#stamp-bar{position:relative}
+.stamp-tab{font-weight:800;flex:none}
+#stamp-panel{position:absolute;left:0;bottom:calc(100% + var(--u)*4);z-index:16;display:flex;gap:calc(var(--u)*5);padding:calc(var(--u)*6);background:linear-gradient(135deg,#e0cd9e,#c9b183);border:2px solid #49351f;border-radius:2px;box-shadow:inset 2px 2px 0 rgba(255,246,214,.55),inset -2px -2px 0 rgba(74,50,20,.45),0 6px 14px rgba(0,0,0,.55)}
+body.texui #stamp-panel{background-image:var(--tex-paper);background-size:170px;image-rendering:pixelated}
+/* judge popup: non-modal (board stays visible/tappable around it),
+   anchored bottom-right, freely closable and reopenable */
+.judge-overlay{z-index:30;background:transparent;pointer-events:none;align-items:flex-end;justify-content:flex-end;padding:calc(var(--u)*12)}
+.judge-overlay .popup-box{pointer-events:auto;min-width:calc(var(--u)*228)}
+#judge-popup-title{font-weight:bold;margin-bottom:8px}
+#judge-popup-body{display:flex;flex-direction:column;gap:calc(var(--u)*6)}
+#judge-popup-body .btn{width:100%}
+#judge-popup-close{margin-top:calc(var(--u)*8)}
+/* table card: the played / passed card lying on the table in front of
+   the player (first person), tilted back with perspective + shadow */
+#table-card{position:absolute;left:50%;top:85%;z-index:45;transform:translate(-50%,-50%);pointer-events:none;animation:tableplace .22s ease-out}
+@keyframes tableplace{from{transform:translate(-50%,-85%);opacity:.3}to{transform:translate(-50%,-50%);opacity:1}}
+#table-card .table-face,#table-card .table-back{width:calc(var(--u)*58);height:calc(var(--u)*76);transform:perspective(520px) rotateX(48deg) rotate(-3deg);box-shadow:0 16px 20px rgba(0,0,0,.55)}
+#table-card .table-face svg{width:calc(var(--u)*36);height:calc(var(--u)*36)}
+/* target-selection arrow: thick orange-red dashed arrow crawling over
+   the table to the targeted seat. Distinct from the thin gold chain
+   arrows (history) in color, weight, animation and timing. */
+#aim-svg{position:absolute;inset:0;width:100%;height:100%;z-index:33;pointer-events:none}
+#aim-svg .aim-edge{fill:none;stroke:rgba(26,10,2,.8);stroke-width:13;stroke-linecap:round}
+#aim-svg .aim-line{fill:none;stroke:#ff6a2a;stroke-width:8;stroke-linecap:round;stroke-dasharray:15 10;animation:aimcrawl .45s linear infinite}
+@keyframes aimcrawl{to{stroke-dashoffset:-25}}
+#aim-svg .aim-ring{fill:none;stroke:#ff6a2a;stroke-width:3;animation:aimpulse .8s ease-out infinite}
+@keyframes aimpulse{0%{opacity:.95}100%{opacity:.2}}
+#aim-svg .aim-dot{fill:#ff6a2a;stroke:#2e1408;stroke-width:2}
+.play-target-row[data-done]{background:#e7d5a9;box-shadow:0 0 0 2px #ff6a2a}
+/* seat name labels + touch zones over the 3D figures */
+#seat-layer{position:absolute;inset:0;z-index:3;pointer-events:none}
+.seat-zone{position:absolute;transform:translate(-50%,-50%);width:calc(var(--u)*128);height:calc(var(--u)*128);display:flex;align-items:flex-start;justify-content:center;pointer-events:auto;cursor:pointer}
+.seat-name{margin-top:calc(var(--u)*2);background:rgba(10,5,2,.78);color:#ffeec2;font-weight:800;font-size:max(11px,calc(var(--u)*13));padding:calc(var(--u)*2) calc(var(--u)*8);border-bottom:3px solid var(--pc,#888);border-radius:3px;text-shadow:0 1px 2px rgba(0,0,0,.9);white-space:nowrap}
