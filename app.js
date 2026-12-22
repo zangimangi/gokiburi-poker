@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.3.4 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.3.4';
+/* ゴキブリポーカー v1.3.5 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.3.5';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -849,7 +849,7 @@ function renderGame() {
   renderGame._currentKey = activeKey;
   /* 上段の相手チップ列は v1.3.0 で廃止。相手のステータス（手札枚数・場の
      内訳）は、人影／名前ラベルのタップで開く相手の場ポップアップでのみ
-     見せる。ターン表示はターンバナーと席名ラベルが担う */
+     見せる。ターン表示は席名ラベルの強調が担う（ターンバナーは v1.3.2 で廃止） */
   /* 中段: 流れ（文言のみ。今のカード自体は背景テーブルの上に伏せて
      置かれる表示に一本化したため、流れ欄にカードは置かない（v1.3.4） */
   const flow = $('flow-text');
@@ -986,7 +986,7 @@ function renderGame() {
   /* 履歴ポップアップを開いている間は最新の履歴に追随する */
   if (!$('history-popup').classList.contains('hidden')) renderHistory();
   /* CPU一時停止ボタンは開発者モード＋ホスト＋CPU在席のときだけ出す
-     （右上クラスタの II と、スマホ版設定タブ内のボタンの両方） */
+     （v1.3.5: 右上縦一列クラスタの II のみ。設定タブは廃止した） */
   const cpuPauseShow = devMode && isHost && Object.keys(cpus).length > 0;
   const cpb = $('btn-cpu-pause');
   if (cpb) cpb.classList.toggle('hidden', !cpuPauseShow);
@@ -1024,7 +1024,7 @@ function openFront(player) {
 /* ---------- ターン履歴（公開済みイベントのみ） ----------
    ホストが宣言・回し・判定・引き取り等の公開イベントだけで構築した
    記録（view.history / view.pendingTurn）をターン単位で表示する。
-   常時表示はせず、右上の「履歴」ボタン（スマホ版は設定タブ内）からポップアップで開く。
+   常時表示はせず、右上縦一列の「履歴」ボタンからポップアップで開く（全幅共通、v1.3.5）。
    他人の手札や未公開のカードの中身は履歴にも含まれない。 */
 function histName(id) {
   const p = view && view.players ? view.players.find(x => x.id === id) : null;
@@ -1454,8 +1454,9 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btn-install-close').addEventListener('click', () => $('install-sheet').classList.add('hidden'));
   $('install-sheet').addEventListener('click', e => { if (e.target === $('install-sheet')) $('install-sheet').classList.add('hidden'); });
   $('btn-rules-global').addEventListener('click', () => show('screen-rules'));
-  /* ゲーム画面の右上クラスタ（II・履歴・退室）と左端のスタンプ三角、
-     スマホ版の設定タブ。いずれも静的要素なので一度だけ登録する */
+  /* ゲーム画面の右上縦一列クラスタ（II・履歴・退室・ルール）と左端の
+     スタンプ三角。いずれも静的要素なので一度だけ登録する
+     （設定タブは v1.3.5 で廃止。btn-set-* は到達不能のまま残置） */
   $('stamp-toggle').addEventListener('click', () => setStampPanel($('stamp-bar').classList.contains('hidden')));
   $('btn-history').addEventListener('click', openHistory);
   $('btn-cpu-pause').addEventListener('click', toggleCpuPause);

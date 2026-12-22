@@ -1,4 +1,4 @@
-/* ゴキブリポーカー v1.3.4 — DOM integration for the 3D scene:
+/* ゴキブリポーカー v1.3.5 — DOM integration for the 3D scene:
    - syncs 3D seat count / player colors with the game view
    - renders the declaration as a speech bubble from the declarer's seat
      (the central sign overlay itself is hidden by visual-sample4.css)
@@ -44,9 +44,10 @@
         if (Math.random() < .5) { tri(p00, p10, p11, faceShade(plank)); tri(p00, p11, p01, faceShade(plank)); }
         else { tri(p00, p10, p01, faceShade(plank)); tri(p10, p11, p01, faceShade(plank)); }
       }
-      if (planks) { /* dark seams between planks */
-        x.fillStyle = 'rgba(12,6,1,0.55)';
-        for (var py = 1; py < cells; py += 2) x.fillRect(0, py * step - 1, size, 2);
+      if (planks) { /* dark seams between planks (v1.3.5: wider and
+         darker — at game size the old 2px seam read as flat fill) */
+        x.fillStyle = 'rgba(10,4,0,0.78)';
+        for (var py = 1; py < cells; py += 2) x.fillRect(0, py * step - 2, size, 3);
       }
       return c;
     }
@@ -92,11 +93,13 @@
       return 'url("' + c.toDataURL('image/png') + '")';
     }
     var rootStyle = document.documentElement.style;
-    rootStyle.setProperty('--tex-paper', grime(facetTex(128, 5, '#cfb57f', 16, false), { stains: 26, scratches: 10, creases: 3 }));
-    rootStyle.setProperty('--tex-wood', grime(facetTex(128, 5, '#6e451f', 14, true), { stains: 16, scratches: 22, knots: true }));
-    rootStyle.setProperty('--tex-wood-dark', grime(facetTex(128, 5, '#452812', 12, true), { stains: 14, scratches: 16, knots: true }));
-    rootStyle.setProperty('--tex-leather', grime(facetTex(128, 6, '#59371c', 12, false), { stains: 16, scratches: 12, creases: 2, pores: 420 }));
-    rootStyle.setProperty('--tex-dark', grime(facetTex(128, 5, '#2e1d12', 10, false), { stains: 10, scratches: 8 }));
+    /* v1.3.5: facet contrast and grime raised across every material
+       (the v1.3.0 values read as nearly flat fills at game size) */
+    rootStyle.setProperty('--tex-paper', grime(facetTex(128, 5, '#cfb57f', 22, false), { stains: 34, scratches: 16, creases: 4 }));
+    rootStyle.setProperty('--tex-wood', grime(facetTex(128, 5, '#6e451f', 20, true), { stains: 22, scratches: 30, knots: true }));
+    rootStyle.setProperty('--tex-wood-dark', grime(facetTex(128, 5, '#452812', 18, true), { stains: 20, scratches: 24, knots: true }));
+    rootStyle.setProperty('--tex-leather', grime(facetTex(128, 6, '#59371c', 17, false), { stains: 22, scratches: 18, creases: 3, pores: 520 }));
+    rootStyle.setProperty('--tex-dark', grime(facetTex(128, 5, '#2e1d12', 14, false), { stains: 14, scratches: 12 }));
     document.body.classList.add('texui');
   } catch (e) { /* keep style.css textures */ }
 
