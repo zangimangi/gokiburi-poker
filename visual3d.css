@@ -245,3 +245,85 @@ body.texui .popup-box,body.texui .overlay-box,body.texui .install-box,body.texui
 #seat-layer{position:absolute;inset:0;z-index:3;pointer-events:none}
 .seat-zone{position:absolute;transform:translate(-50%,-50%);width:calc(var(--u)*128);height:calc(var(--u)*128);display:flex;align-items:flex-start;justify-content:center;pointer-events:auto;cursor:pointer}
 .seat-name{margin-top:calc(var(--u)*2);background:rgba(10,5,2,.78);color:#ffeec2;font-weight:800;font-size:max(11px,calc(var(--u)*13));padding:calc(var(--u)*2) calc(var(--u)*8);border-bottom:3px solid var(--pc,#888);border-radius:3px;text-shadow:0 1px 2px rgba(0,0,0,.9);white-space:nowrap}
+
+/* ---- v1.2.6 ---- */
+/* safe areas (item 14): on phones used as an installed app, notches and
+   rounded corners can cover the screen edges, so every screen keeps an
+   extra inset of the platform safe-area values */
+.screen{padding-left:calc(var(--u)*14 + env(safe-area-inset-left, 0px));padding-right:calc(var(--u)*14 + env(safe-area-inset-right, 0px));padding-top:calc(var(--u)*10 + env(safe-area-inset-top, 0px));padding-bottom:calc(var(--u)*10 + env(safe-area-inset-bottom, 0px))}
+#screen-game{padding-left:calc(var(--u)*10 + env(safe-area-inset-left, 0px));padding-right:calc(var(--u)*10 + env(safe-area-inset-right, 0px));padding-top:calc(var(--u)*6 + env(safe-area-inset-top, 0px));padding-bottom:calc(var(--u)*6 + env(safe-area-inset-bottom, 0px))}
+.rules-corner{top:calc(var(--u)*8 + env(safe-area-inset-top, 0px));right:calc(var(--u)*10 + env(safe-area-inset-right, 0px))}
+#dev-badge{top:calc(var(--u)*8 + env(safe-area-inset-top, 0px));left:calc(var(--u)*8 + env(safe-area-inset-left, 0px))}
+.overlay,.install-overlay{padding-left:env(safe-area-inset-left, 0px);padding-right:env(safe-area-inset-right, 0px)}
+/* the room code is tappable to copy (item 15) */
+.code{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+/* pocket watch: top-left corner of the game screen (item 9) */
+#timer-watch{position:absolute;left:calc(var(--u)*8 + env(safe-area-inset-left, 0px));top:calc(var(--u)*8 + env(safe-area-inset-top, 0px));z-index:15;margin:0}
+body.dev-on #timer-watch{top:calc(var(--u)*38 + env(safe-area-inset-top, 0px))}
+#others-row{padding-left:calc(var(--u)*64)}
+/* opponent front popup: sized to its cards, not a full window (item 11) */
+#front-popup .popup-box{padding:calc(var(--u)*10) calc(var(--u)*12);max-width:min(74%,calc(var(--u)*330))}
+#front-popup .front-rows{gap:calc(var(--u)*2)}
+#front-popup .front-row2{gap:calc(var(--u)*4)}
+#front-popup .front-row2 .front-face{width:calc(var(--u)*24);height:calc(var(--u)*30)}
+#front-popup .front-row2 .front-face svg{width:calc(var(--u)*15);height:calc(var(--u)*15)}
+#front-popup .front-row2 .mini-card + .mini-card{margin-left:calc(var(--u)*-17)}
+#front-popup .fr-name,#front-popup .fr-count{font-size:max(11px,calc(var(--u)*12))}
+#front-popup-title{margin-bottom:calc(var(--u)*6)}
+/* declaration and judge-call bubbles speak louder (item 12) */
+#decl-bubble{font-size:max(19px,calc(var(--u)*23));padding:calc(var(--u)*7) calc(var(--u)*16)}
+#judge-bubble{font-size:max(23px,calc(var(--u)*28));padding:calc(var(--u)*8) calc(var(--u)*18)}
+/* whose turn it is (item 6): pulsing chip outline, a banner under the
+   chips row, and the acting player's seat label lit in their colour */
+.other-chip.turn{outline:3px solid #ff9a3c;outline-offset:1px;animation:chip-turn 1.05s ease-in-out infinite}
+@keyframes chip-turn{0%,100%{filter:brightness(1)}50%{filter:brightness(1.3)}}
+#turn-banner{display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*7);min-height:calc(var(--u)*25);padding:calc(var(--u)*1) 0;font-weight:900;font-size:max(14px,calc(var(--u)*17));color:#ffeec2;text-shadow:0 2px 3px rgba(0,0,0,.92);letter-spacing:.03em}
+#turn-banner .tb-dot{width:calc(var(--u)*13);height:calc(var(--u)*13);border-radius:50%;border:2px solid rgba(0,0,0,.55);flex:none;box-shadow:0 1px 3px rgba(0,0,0,.6)}
+#turn-banner.mine{color:#ffd98a;animation:tb-pulse 1s ease-in-out infinite}
+@keyframes tb-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.seat-name.turn{background:var(--pc,#888);color:#fff;transform:scale(1.14);border-bottom-color:#fff3d6;box-shadow:0 0 10px 2px rgba(255,170,60,.55)}
+/* popups join the polygon look (item 5): angled cut corners like the
+   signboards, on top of the faceted paper texture */
+.popup-box,.overlay-box,.install-box{clip-path:polygon(calc(var(--u)*11) 0,100% 0,100% calc(100% - calc(var(--u)*11)),calc(100% - calc(var(--u)*11)) 100%,0 100%,0 calc(var(--u)*11))}
+#stamp-panel{clip-path:polygon(calc(var(--u)*8) 0,100% 0,100% calc(100% - calc(var(--u)*8)),calc(100% - calc(var(--u)*8)) 100%,0 100%,0 calc(var(--u)*8))}
+/* arrows: bright orange-red everywhere (item 3); the newest chain
+   segment crawls in the 2D fallback, older ones fade with age (item 2) */
+#chain-svg .ch-last{stroke:#ff7a30}
+#chain-svg .ch-old{stroke:#c99b7d}
+#chain-svg .ch-badge.ch-last{fill:#7a3408;stroke:#ff7a30}
+#chain-svg .ch-badge.ch-old{fill:#4a3423;stroke:#b0836a}
+#chain-svg .ch-dot{fill:#ff7a30}
+#chain-svg .ch-crawl{stroke-dasharray:9 6;animation:chcrawl .5s linear infinite}
+@keyframes chcrawl{to{stroke-dashoffset:-15}}
+#aim-svg .aim-line{stroke:#ff7a30}
+#aim-svg .aim-ring{stroke:#ff7a30}
+#aim-svg .aim-dot{fill:#ff7a30;stroke:#2e1408}
+.play-target-row[data-done]{box-shadow:0 0 0 2px #ff7a30}
+/* seat touch zones cover the whole figure (head to torso) and follow
+   the projected head position, so taps land on the visible figure
+   even after the camera move (items 7/16). The name label hangs just
+   under the chin — with the closer camera the heads sit higher, and a
+   label at the zone top would collide with the chips row */
+.seat-zone{width:calc(var(--u)*156);height:calc(var(--u)*196)}
+.seat-name{margin-top:calc(var(--u)*118)}
+/* popups must be frontmost during card selection (item 17): the hand
+   fan's cards carry z-indexes up to 42 and the table card sits at 45,
+   while the popup overlays were at 30-31 — on a narrow phone screen
+   the fan and the played card painted over the declaration / target /
+   judge popups. Contain the fan in its own stacking context and put
+   every popup overlay above the table card and the aim layer */
+#bottom-row{position:relative;z-index:1}
+.popup-overlay{z-index:50}
+#history-popup{z-index:50}
+#table-card{z-index:29}
+#aim-svg{z-index:28}
+/* turn history popup (item 13) */
+#history-popup .popup-box{width:min(94%,calc(var(--u)*540));text-align:left}
+#history-popup-title{font-weight:bold;margin-bottom:calc(var(--u)*8);text-align:center}
+#history-popup-body{max-height:58vh;overflow:auto;display:flex;flex-direction:column;gap:calc(var(--u)*7);margin-bottom:calc(var(--u)*10)}
+.hist-entry{background:rgba(255,252,240,.35);border:2px solid #705235;padding:calc(var(--u)*6) calc(var(--u)*9);font-size:max(12px,calc(var(--u)*13));line-height:1.45}
+.hist-head{font-weight:900;margin-bottom:calc(var(--u)*2)}
+.hist-res{font-weight:700;margin-top:calc(var(--u)*2)}
+.hist-pending{opacity:.78}
+.hist-empty{font-size:max(12px,calc(var(--u)*13))}
+#history-popup-close{width:100%}

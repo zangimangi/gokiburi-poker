@@ -1,4 +1,4 @@
-/* ゴキブリポーカー v1.2.5 — real low-poly 3D background (Three.js r128).
+/* ゴキブリポーカー v1.2.6 — real low-poly 3D background (Three.js r128).
    A dirty hut interior rendered at low internal resolution with vertex
    snapping, flat-shaded primitive-built figures seated around a table.
    DOM UI stays on top; this layer never intercepts input. */
@@ -130,9 +130,11 @@
   scene.background = new THREE.Color(0x0a0503);
   scene.fog = new THREE.Fog(0x0a0503, 9.5, 16);
 
-  var camera = new THREE.PerspectiveCamera(55, INTERNAL_W / INTERNAL_H, 0.1, 40);
-  var CAM_POS = new THREE.Vector3(0, 2.22, 3.62);
-  var CAM_TGT = new THREE.Vector3(0, 1.0, -1.0);
+  var camera = new THREE.PerspectiveCamera(57, INTERNAL_W / INTERNAL_H, 0.1, 40);
+  /* v1.2.6: move the camera closer to the table so the player feels
+     seated at it rather than watching from the doorway */
+  var CAM_POS = new THREE.Vector3(0, 2.02, 2.98);
+  var CAM_TGT = new THREE.Vector3(0, 0.92, -0.85);
   camera.position.copy(CAM_POS);
 
   function snapify(mat) {
@@ -368,6 +370,7 @@
       seatGroup.remove(old);
     }
     figures = [];
+    clearTrails();
     var m = Math.max(1, Math.min(5, colors.length));
     var angles = SEAT_ANGLES[m];
     seatAnglesCur = angles.slice();
@@ -398,23 +401,19 @@
     var c = document.createElement('canvas'); c.width = 64; c.height = 32;
     var x = c.getContext('2d');
     x.clearRect(0, 0, 64, 32);
-    x.strokeStyle = 'rgba(110,58,8,0.9)'; x.lineWidth = 13; x.lineCap = 'round'; x.lineJoin = 'round';
+    x.strokeStyle = 'rgba(122,32,4,0.9)'; x.lineWidth = 13; x.lineCap = 'round'; x.lineJoin = 'round';
     x.beginPath(); x.moveTo(16, 4); x.lineTo(42, 16); x.lineTo(16, 28); x.stroke();
-    x.strokeStyle = 'rgba(255,222,140,1)'; x.lineWidth = 8;
+    x.strokeStyle = 'rgba(255,116,44,1)'; x.lineWidth = 8;
     x.beginPath(); x.moveTo(16, 4); x.lineTo(42, 16); x.lineTo(16, 28); x.stroke();
     var t = new THREE.CanvasTexture(c);
     t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
     t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
     return t;
   })();
-  var aimGroup = new THREE.Group(); aimGroup.visible = false; scene.add(aimGroup);
-  function buildAim(idx) {
-    while (aimGroup.children.length) aimGroup.remove(aimGroup.children.pop());
-    var a = (seatAnglesCur[idx] || 0) * Math.PI / 180;
-    var y = TABLE.topY + 0.032;
-    var p0 = new THREE.Vector3(TABLE.x, y, TABLE.z + 1.02);
-    var p2 = new THREE.Vector3(TABLE.x + Math.sin(a) * 2.42, y, TABLE.z - Math.cos(a) * 1.38);
-    var p1 = new THREE.Vector3(p2.x * 0.22, y, TABLE.z + 0.18);
+  /* flat ribbon along a quadratic bezier on the tabletop (shared by the
+     aim trail and the figure-to-figure pass trails) */
+  function ribbonMesh(p0, p1, p2, mat) {
+    var y = p0.y;
     var N = 26, pos = [], uv = [], idxs = [], dist = 0, prev = null, i, t, q;
     for (i = 0; i <= N; i++) {
       t = i / N;
@@ -435,17 +434,40 @@
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idxs);
-    var rib = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-      map: chevTex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    return new THREE.Mesh(geo, mat);
+  }
+  function chevMat(tex, opacity) {
+    return new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, opacity: opacity, depthWrite: false, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -2
-    }));
+    });
+  }
+  /* point on the tabletop in front of a seat; idx -1/null = my near edge.
+     Kept a little in from the rim: at the rim the trail foreshortens
+     into near-invisibility from the seated camera */
+  function seatTablePoint(idx) {
+    var y = TABLE.topY + 0.032;
+    if (idx === null || idx === undefined || idx < 0) return new THREE.Vector3(TABLE.x, y, TABLE.z + 1.06);
+    var a = (seatAnglesCur[idx] || 0) * Math.PI / 180;
+    return new THREE.Vector3(TABLE.x + Math.sin(a) * 2.02, y, TABLE.z - Math.cos(a) * 1.06);
+  }
+
+  var aimGroup = new THREE.Group(); aimGroup.visible = false; scene.add(aimGroup);
+  function buildAim(idx) {
+    while (aimGroup.children.length) aimGroup.remove(aimGroup.children.pop());
+    var a = (seatAnglesCur[idx] || 0) * Math.PI / 180;
+    var y = TABLE.topY + 0.032;
+    var p0 = new THREE.Vector3(TABLE.x, y, TABLE.z + 1.02);
+    var p2 = new THREE.Vector3(TABLE.x + Math.sin(a) * 2.42, y, TABLE.z - Math.cos(a) * 1.38);
+    var p1 = new THREE.Vector3(p2.x * 0.22, y, TABLE.z + 0.18);
+    var rib = ribbonMesh(p0, p1, p2, chevMat(chevTex, 1));
     rib.renderOrder = 5;
     aimGroup.add(rib);
     /* flat arrowhead on the table, pointing at the seat */
     var tanEnd = new THREE.Vector3().subVectors(p2, p1).normalize();
     var headGeo = new THREE.ConeGeometry(0.17, 0.46, 4);
     headGeo.rotateX(Math.PI / 2);
-    var head = new THREE.Mesh(headGeo, new THREE.MeshBasicMaterial({ color: 0xffd98a }));
+    var head = new THREE.Mesh(headGeo, new THREE.MeshBasicMaterial({ color: 0xff7a30 }));
     head.position.copy(p2).addScaledVector(tanEnd, 0.16);
     head.position.y = y + 0.012;
     head.rotation.y = Math.atan2(tanEnd.x, tanEnd.z);
@@ -455,7 +477,7 @@
     var ringGeo = new THREE.RingGeometry(0.26, 0.35, 20);
     ringGeo.rotateX(-Math.PI / 2);
     var ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
-      color: 0xffd98a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false
+      color: 0xff7a30, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false
     }));
     ring.position.copy(p2); ring.position.y = y + 0.006;
     ring.name = 'aim-ring';
@@ -468,6 +490,42 @@
     }
     if (idx !== aimIdxCur) { aimIdxCur = idx; buildAim(idx); }
     aimGroup.visible = true;
+  }
+
+  /* ---------- pass trails between figures ----------
+     Every play / pass — not just my own — draws a chevron trail crawling
+     across the tabletop from the sender's seat to the receiver's seat.
+     When a new segment is set, the previous trail stays on the table
+     faded, so a chain of passes reads newest-first at a glance. Driven
+     by GP3D.setTrail(fromIdx, toIdx) from visual3d.js; seat indices
+     match the setSeats order, -1 means my seat (near edge). */
+  var trailGroup = new THREE.Group(); scene.add(trailGroup);
+  var trailCur = null;
+  var trailPast = [];
+  function makeTrailMesh(fromIdx, toIdx) {
+    var p0 = seatTablePoint(fromIdx), p2 = seatTablePoint(toIdx);
+    var p1 = new THREE.Vector3(
+      (p0.x + p2.x) / 2 + (TABLE.x - (p0.x + p2.x) / 2) * 0.35, p0.y,
+      (p0.z + p2.z) / 2 + (TABLE.z + 0.02 - (p0.z + p2.z) / 2) * 0.35);
+    var tex = chevTex.clone();
+    tex.needsUpdate = true;
+    var m = ribbonMesh(p0, p1, p2, chevMat(tex, 0.95));
+    m.renderOrder = 4;
+    m.userData.tex = tex;
+    return m;
+  }
+  function setTrail(fromIdx, toIdx) {
+    if (trailCur) {
+      trailCur.material.opacity = 0.20;
+      trailPast.push(trailCur);
+      while (trailPast.length > 4) { var old = trailPast.shift(); trailGroup.remove(old); }
+    }
+    trailCur = makeTrailMesh(fromIdx, toIdx);
+    trailGroup.add(trailCur);
+  }
+  function clearTrails() {
+    while (trailGroup.children.length) trailGroup.remove(trailGroup.children.pop());
+    trailCur = null; trailPast = [];
   }
 
   /* ---------- loop ---------- */
@@ -488,6 +546,10 @@
       f.g.position.y = Math.sin(t * 0.85 + f.phase) * 0.006;
       f.g.rotation.z = Math.sin(t * 0.5 + f.phase) * 0.004;
     }
+    if (trailCur) {
+      /* the newest pass trail crawls toward its receiver */
+      trailCur.userData.tex.offset.x -= dt * 1.7;
+    }
     if (aimGroup.visible) {
       /* chevrons crawl toward the targeted seat */
       chevTex.offset.x -= dt * 1.7;
@@ -501,11 +563,24 @@
       }
     }
     renderer.render(scene, camera);
+    /* projected head positions (fractions of the window) so DOM bubbles,
+       name labels and chain arrows can anchor to the real figures even
+       after the camera moved closer to the table */
+    headPts = figures.map(function (f) {
+      var v = new THREE.Vector3(0, 1.88, 0.05);
+      f.g.localToWorld(v);
+      v.project(camera);
+      return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
+    });
     if (firstFrame) { firstFrame = false; document.body.classList.add('has3d'); window.GP3DReady = true; }
   }
+  var headPts = [];
 
   window.GP3D = {
     setSeats: setSeats, setAim: setAim,
+    setTrail: setTrail, clearTrails: clearTrails,
+    headPoints: function () { return headPts; },
+    trailState: function () { return { active: !!trailCur, past: trailPast.length }; },
     aimState: function () { return { visible: aimGroup.visible, idx: aimIdxCur }; }
   };
   setSeats(['#e4572e', '#2e86e4', '#3fae4a', '#d9a41c']);

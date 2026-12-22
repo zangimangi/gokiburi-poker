@@ -1,4 +1,4 @@
-/* ゴキブリポーカー v1.2.5 — DOM integration for the 3D scene:
+/* ゴキブリポーカー v1.2.6 — DOM integration for the 3D scene:
    - syncs 3D seat count / player colors with the game view
    - renders the declaration as a speech bubble from the declarer's seat
      (the central sign overlay itself is hidden by visual-sample4.css)
@@ -92,29 +92,30 @@
   var SEAT_ANGLES = { 1: [0], 2: [-38, 38], 3: [-52, 0, 52], 4: [-62, -21, 21, 62], 5: [-72, -36, 0, 36, 72] };
   function othersOf(v) { return v.players.filter(function (p) { return p.id !== v.myId; }); }
   function headAnchor(idx, count) {
+    /* prefer the real projected head position from the 3D scene (the
+       camera moved closer in v1.2.6, so fixed fractions no longer fit) */
+    if (window.GP3D && window.GP3D.headPoints) {
+      var pts = window.GP3D.headPoints();
+      if (pts && pts[idx]) return { x: pts[idx].x * screen.clientWidth, y: pts[idx].y * screen.clientHeight };
+    }
     var angles = SEAT_ANGLES[Math.max(1, Math.min(5, count))] || SEAT_ANGLES[3];
     var a = (angles[idx] || 0) * Math.PI / 180;
     return { x: screen.clientWidth * (0.5 + Math.sin(a) * 0.30), y: screen.clientHeight * 0.315 };
-  }
-  function plateBottom() {
-    var row = $('others-row');
-    if (!row) return 60;
-    var r = relRect(row);
-    return r.top + r.height;
   }
   function myAnchor() {
     var mh = $('my-hand');
     if (mh) { var r = relRect(mh); return { x: r.left + r.width / 2, y: r.top }; }
     return { x: screen.clientWidth / 2, y: screen.clientHeight * 0.62 };
   }
-  /* place a bubble under the player's plate, horizontally on their
-     figure's head, tail pointing up to the plate */
-  function placeUnderPlate(bubble, idx, count) {
+  /* place a bubble so it reads as spoken by the figure: horizontally
+     on the figure's head, just below the chin, with the tail pointing
+     up at the head */
+  function placeAtHead(bubble, idx, count) {
     var anchor = headAnchor(idx, count);
     var bw = bubble.offsetWidth;
     var sw = screen.clientWidth;
     bubble.style.left = Math.max(bw / 2 + 4, Math.min(sw - bw / 2 - 4, anchor.x)) + 'px';
-    bubble.style.top = (plateBottom() + 8) + 'px';
+    bubble.style.top = (anchor.y + screen.clientHeight * 0.05 + 4) + 'px';
   }
   /* place a bubble above my hand (my seat is the near side), tail down */
   function placeAboveHand(bubble) {
@@ -146,7 +147,7 @@
       var idx = others.findIndex(function (p) { return p.id === fromId; });
       if (idx < 0) return;
       bubble.classList.add('tail-up');
-      placeUnderPlate(bubble, idx, others.length);
+      placeAtHead(bubble, idx, others.length);
     } else {
       /* declarer is me: bubble rises from my side of the table */
       bubble.classList.add('tail-down');
@@ -209,7 +210,7 @@
     hideBubble(); /* the declaration moment is over; the call speaks now */
     judgeBubble.classList.remove('hidden', 'pop');
     void judgeBubble.offsetWidth;
-    placeUnderPlate(judgeBubble, idx, others.length);
+    placeAtHead(judgeBubble, idx, others.length);
     judgeBubble.classList.add('pop');
     document.body.classList.add('with-call');
     /* stay for the whole reveal (3s); hiding is driven by the overlay
@@ -261,7 +262,7 @@
       var oi = others.findIndex(function (p) { return p.id === id; });
       if (oi < 0) { rec.el.classList.add('hidden'); return; }
       rec.el.classList.add('tail-up');
-      placeUnderPlate(rec.el, oi, others.length);
+      placeAtHead(rec.el, oi, others.length);
     }
     rec.el.classList.add('pop');
     clearTimeout(rec.timer);
@@ -290,8 +291,8 @@
   svg.id = 'chain-svg';
   var defs = document.createElementNS(NS, 'defs');
   defs.innerHTML =
-    '<marker id="ch-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e8c877"/></marker>' +
-    '<marker id="ch-arrow-old" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b9a888"/></marker>';
+    '<marker id="ch-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff7a30"/></marker>' +
+    '<marker id="ch-arrow-old" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b0836a"/></marker>';
   svg.appendChild(defs);
   var layer = document.createElementNS(NS, 'g');
   svg.appendChild(layer);
@@ -307,7 +308,10 @@
     var others = othersOf(v);
     var idx = others.findIndex(function (p) { return p.id === id; });
     if (idx < 0) return null;
-    return headAnchor(idx, others.length);
+    /* chain arrows run figure to figure across the tabletop: anchor on
+       the table surface in front of each figure, not at the head */
+    var h = headAnchor(idx, others.length);
+    return { x: h.x, y: h.y + screen.clientHeight * 0.17 };
   }
   var chainSig = '';
   function clearChain() {
@@ -330,14 +334,22 @@
     var center = { x: fc.cx, y: fc.top + fc.height / 2 };
     var pts = ids.map(seatPoint);
     if (pts.some(function (p) { return !p; })) { clearChain(); return; }
+    var fallback2d = !(window.GP3D && window.GP3DReady);
     for (var i = 0; i < pts.length - 1; i++) {
       var a = pts[i], b = pts[i + 1], last = i === pts.length - 2;
       var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       var cxp = mx + (center.x - mx) * 0.45, cyp = my + (center.y - my) * 0.45;
       var path = document.createElementNS(NS, 'path');
       path.setAttribute('d', 'M' + a.x + ',' + a.y + ' Q' + cxp + ',' + cyp + ' ' + b.x + ',' + b.y);
-      path.setAttribute('class', last ? 'ch-seg ch-last' : 'ch-seg ch-old');
+      /* without WebGL there is no 3D crawling trail, so the newest chain
+         segment itself crawls (dashed, animated) in the fallback */
+      path.setAttribute('class', last ? ('ch-seg ch-last' + (fallback2d ? ' ch-crawl' : '')) : 'ch-seg ch-old');
       path.setAttribute('marker-end', last ? 'url(#ch-arrow)' : 'url(#ch-arrow-old)');
+      if (!last) {
+        /* older segments fade with age so the newest pass stands out */
+        var age = (pts.length - 2) - i;
+        path.style.opacity = String(Math.max(0.15, 0.52 - age * 0.13));
+      }
       layer.appendChild(path);
       /* order badge at the quadratic midpoint */
       var qx = 0.25 * a.x + 0.5 * cxp + 0.25 * b.x;
@@ -345,6 +357,7 @@
       var circ = document.createElementNS(NS, 'circle');
       circ.setAttribute('cx', qx); circ.setAttribute('cy', qy); circ.setAttribute('r', 8);
       circ.setAttribute('class', last ? 'ch-badge ch-last' : 'ch-badge ch-old');
+      if (!last) circ.style.opacity = String(Math.max(0.2, 0.6 - age * 0.14));
       layer.appendChild(circ);
       var tx = document.createElementNS(NS, 'text');
       tx.setAttribute('x', qx); tx.setAttribute('y', qy + 3.5);
@@ -361,6 +374,36 @@
   }
   setInterval(drawChain, 300);
   window.addEventListener('resize', function () { chainSig = ''; drawChain(); });
+
+  /* ---------- pass trails for every player (3D table) ----------
+     The crawling chevron trail on the 3D table is not only for my own
+     plays: whenever the current card moves — including CPU-to-CPU and
+     guest-to-guest passes — the trail runs from the sender's seat to
+     the receiver's seat. Within one dispute, earlier trails stay on
+     the table faded (handled inside scene3d's setTrail). */
+  var trailKey = '', trailActors = null;
+  function pollTrail() {
+    if (!window.GP3D || !window.GP3D.setTrail) return;
+    var v = getView();
+    if (!v || !v.current || v.gamePhase !== 'decide' || !$('screen-game').classList.contains('active')) {
+      if (trailKey) { trailKey = ''; trailActors = null; window.GP3D.clearTrails(); }
+      return;
+    }
+    var cur = v.current;
+    var key = cur.actors.join(',') + '>' + cur.from + '>' + cur.to;
+    if (key === trailKey) return;
+    var newDispute = !trailActors || cur.actors.length < trailActors.length ||
+      (cur.actors.length === trailActors.length && cur.actors[0] !== trailActors[0]);
+    trailKey = key;
+    trailActors = cur.actors.slice();
+    if (newDispute) window.GP3D.clearTrails();
+    var others = othersOf(v);
+    var seatIdx = function (id) {
+      return id === v.myId ? -1 : others.findIndex(function (p) { return p.id === id; });
+    };
+    window.GP3D.setTrail(seatIdx(cur.from), seatIdx(cur.to));
+  }
+  setInterval(pollTrail, 250);
 
   /* ---------- target-selection arrow (play / pass target picking) ----------
      The arrow crawls across the background table itself: when the 3D
@@ -396,7 +439,7 @@
     var cx = sx + (tx - sx) * 0.5, cy = H * 0.80;
     var d = 'M' + sx + ' ' + sy + ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + tx + ' ' + ty.toFixed(1);
     aimSvg.innerHTML =
-      '<defs><marker id="aim-head" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffd98a" stroke="#2e1c06" stroke-width="1"/></marker></defs>' +
+      '<defs><marker id="aim-head" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff7a30" stroke="#2e1408" stroke-width="1"/></marker></defs>' +
       '<ellipse class="aim-ring" cx="' + tx + '" cy="' + ty.toFixed(1) + '" rx="21" ry="7"/>' +
       '<path class="aim-edge" d="' + d + '"/>' +
       '<path class="aim-line" d="' + d + '" marker-end="url(#aim-head)"/>' +
@@ -427,7 +470,17 @@
     var v = getView();
     var colors = getColors();
     var others = (v && v.players && $('screen-game').classList.contains('active')) ? othersOf(v) : [];
-    var sig = others.map(function (p) { return p.id + ':' + p.name; }).join(';') + '|' + screen.clientWidth + 'x' + screen.clientHeight;
+    /* whose turn it is, for the seat-label highlight: the player about
+       to act (the starter in play phase, the receiver in decide phase) */
+    var turnId = null;
+    if (v && v.players) {
+      if (v.gamePhase === 'play') turnId = v.starterId;
+      else if (v.gamePhase === 'decide' && v.current) turnId = v.current.to;
+    }
+    var hp = (window.GP3D && window.GP3D.headPoints) ? window.GP3D.headPoints() : null;
+    var hpSig = (hp && hp[0]) ? hp[0].x.toFixed(3) + ',' + hp[0].y.toFixed(3) : 'no3d';
+    var sig = others.map(function (p) { return p.id + ':' + p.name; }).join(';') +
+      '|turn:' + (turnId || '') + '|hp:' + hpSig + '|' + screen.clientWidth + 'x' + screen.clientHeight;
     if (sig === seatUiSig) return;
     seatUiSig = sig;
     seatLayer.innerHTML = '';
@@ -435,12 +488,15 @@
       var a = headAnchor(idx, others.length);
       var zone = document.createElement('div');
       zone.className = 'seat-zone';
+      zone.dataset.pid = p.id;
+      /* the zone follows the projected head position, so it stays on
+         the figure even after the camera moved closer (v1.2.6) */
       zone.style.left = a.x + 'px';
       zone.style.top = a.y + 'px';
       var pidx = v.players.findIndex(function (x) { return x.id === p.id; });
       zone.style.setProperty('--pc', colors[Math.max(0, pidx) % colors.length] || '#888888');
       var nm = document.createElement('span');
-      nm.className = 'seat-name';
+      nm.className = 'seat-name' + (p.id === turnId ? ' turn' : '');
       nm.textContent = p.name;
       zone.appendChild(nm);
       zone.addEventListener('pointerdown', function () {

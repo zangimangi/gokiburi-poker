@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.2.5 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.2.5';
+/* ゴキブリポーカー v1.2.6 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.2.6';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -109,8 +109,23 @@ function hostInit() {
     deadline: 0, timerKind: null, // 'turn'|'reveal'|'reconnect'
     pausedRemaining: 0, pausedKind: null, disconnectedId: null, reconnectDeadline: 0,
     stateSeq: 0, // 状態遷移ごとの連番。CPUのターン判定キーの一意性に使う
-    stamps: {} // id -> {idx, until}
+    stamps: {}, // id -> {idx, until}
+    /* ターン履歴（公開済みイベントのみで構築する。宣言・回し・判定・引き取りは
+       全員に見えている情報であり、カードの中身は公開された時点で初めて載せる。
+       他人の手札や未公開のカードの中身は履歴にも載せない） */
+    history: [],      // 完了したターンの記録
+    pendingTurn: null, // 進行中の押し付け合い {segments:[{from,to,declared,auto}]}
+    noticeLogged: false
   };
+}
+/* 進行中の押し付け合いを履歴として確定する */
+function hostFinishTurn(extra) {
+  const hs = hostState;
+  const entry = { segments: hs.pendingTurn ? hs.pendingTurn.segments.slice() : [] };
+  Object.assign(entry, extra);
+  hs.history.push(entry);
+  if (hs.history.length > 60) hs.history = hs.history.slice(-60);
+  hs.pendingTurn = null;
 }
 function hostAddSelf() {
   hostState.members.push({ id: myId, name: saved.name || 'ホスト', conn: null, connected: true });
@@ -129,6 +144,8 @@ function hostMakeView(forId) {
     seq: hs.stateSeq,
     members: hs.members.map(m => ({ id: m.id, name: m.name, connected: m.connected })),
     stamps: hs.stamps, myId: forId,
+    history: hs.history.slice(-40),
+    pendingTurn: hs.pendingTurn,
     timeLeft: hs.deadline ? Math.max(0, Math.ceil((hs.deadline - Date.now()) / 1000)) : null,
     reconnectLeft: hs.timerKind === 'reconnect' ? Math.max(0, Math.ceil((hs.reconnectDeadline - Date.now()) / 1000)) : null,
     disconnectedName: null
@@ -186,6 +203,10 @@ function hostStartGame(firstStarterId) {
   if (firstStarterId && ids.indexOf(firstStarterId) >= 0) starterIdx = ids.indexOf(firstStarterId);
   hs.game = L.createGame(ids, Math.random, starterIdx);
   hs.phase = 'game';
+  hs.history = []; hs.pendingTurn = null; hs.noticeLogged = false;
+  if (hs.game.phase === 'over' && hs.game.loseReason === 'nohand') {
+    hs.history.push({ kind: 'nohand', playerId: ids[hs.game.starterIndex] });
+  }
   hs.stateSeq++;
   hostBeginTurnTimer();
   hostBroadcast();
@@ -197,12 +218,15 @@ function hostHandleAction(fromId, msg) {
   try {
     if (msg.t === 'play' && g.phase === 'play' && g.players[g.starterIndex].id === fromId) {
       L.startDispute(g, fromId, msg.card, msg.to, msg.declared);
+      hs.pendingTurn = { segments: [{ from: fromId, to: msg.to, declared: msg.declared, auto: false }] };
       hostBeginTurnTimer();
     } else if (msg.t === 'judge' && g.phase === 'decide') {
       L.judge(g, fromId, msg.claimTrue);
+      hostFinishTurn({ judge: fromId, claim: !!msg.claimTrue, correct: g.lastReveal.correct, card: g.lastReveal.card, placedTo: g.lastReveal.placedTo, timedOut: false });
       afterResolve();
     } else if (msg.t === 'pass' && g.phase === 'decide') {
       L.passOn(g, fromId, msg.to, msg.declared);
+      if (hs.pendingTurn) hs.pendingTurn.segments.push({ from: fromId, to: msg.to, declared: msg.declared, auto: false });
       hostBeginTurnTimer();
     } else if (msg.t === 'peek' && g.phase === 'decide' && g.current && g.current.to === fromId) {
       const m = hs.members.find(x => x.id === fromId);
@@ -239,6 +263,7 @@ setInterval(() => {
     if (Date.now() >= hs.reconnectDeadline) {
       // 無効化: ゲームを破棄してルームへ
       hs.game = null; hs.phase = 'lobby'; hs.disconnectedId = null; hostClearTimer();
+      hs.history = []; hs.pendingTurn = null; hs.noticeLogged = false;
       hs.members = hs.members.filter(m => m.connected || m.id === myId);
       hostBroadcast();
     } else hostBroadcast();
@@ -252,11 +277,22 @@ setInterval(() => {
   const kind = hs.timerKind; hostClearTimer();
   if (kind === 'reveal' && hs.game) {
     L.advanceAfterReveal(hs.game);
+    /* 出す番で手札0枚の敗北は、経緯表示（notice）が出た時点で履歴に残す */
+    if (hs.game.notice && hs.game.notice.kind === 'nohand' && !hs.noticeLogged) {
+      hs.noticeLogged = true;
+      hs.history.push({ kind: 'nohand', playerId: hs.game.notice.playerId });
+    }
     if (hs.game.phase === 'over') { hs.phase = 'over'; hostBroadcastSound('lose'); }
     else hostBeginTurnTimer();
   } else if (kind === 'turn' && hs.game) {
     const before = hs.game.phase;
     L.timeoutResolve(hs.game, Math.random);
+    if (before === 'play' && hs.game.current) {
+      /* 時間切れの自動で出した1手も公開イベントとして履歴の対象にする */
+      hs.pendingTurn = { segments: [{ from: hs.game.current.from, to: hs.game.current.to, declared: hs.game.current.declared, auto: true }] };
+    } else if (before === 'decide' && hs.game.lastReveal) {
+      hostFinishTurn({ judge: null, claim: null, correct: null, card: hs.game.lastReveal.card, placedTo: hs.game.lastReveal.placedTo, timedOut: true });
+    }
     if (hs.game.phase === 'reveal' || hs.game.phase === 'over') afterResolve();
     else if (hs.game.phase !== before || hs.game.current) hostBeginTurnTimer();
   }
@@ -356,6 +392,7 @@ function hostStamp(playerId, idx) {
    参加(join) → ホストからの個別ビュー受信(conn.send) → 行動送信(hostOnGuestMessage)。
    秘匿も通常ゲストと同じく hostMakeView の個別ビューで担保される。 */
 let devMode = false;
+let setDevMode = () => {}; // 実体は初期化時に登録（隠しコマンドから切り替える）
 const cpus = {}; // id -> {id, name, conn, view, pendingKey, actedKey, timer}
 
 /* 開発者モード用: CPUの行動とタイマー進行の一時停止（検証時に画面を止めるため） */
@@ -931,6 +968,29 @@ function renderGame() {
   $('btn-open-judge').classList.toggle('hidden', !(isMyDecideTurn() && !judgeOpen));
   renderJudgePopup();
   renderStamps();
+  /* ターンバナー: 誰の番かを常時一目で分かるようにする（出す番／判定） */
+  const tb = $('turn-banner');
+  if (tb) {
+    let tbText = '', tbColor = '', tbMine = false, tbShow = false;
+    if (v.gamePhase === 'play') {
+      const st = v.players.find(p => p.id === v.starterId);
+      if (st) { tbShow = true; tbMine = st.id === v.myId; tbColor = colorOf(st.id); tbText = tbMine ? 'あなたの番です（カードを出す）' : st.name + ' の番です（カードを出す）'; }
+    } else if (v.gamePhase === 'decide' && v.current) {
+      const to = v.players.find(p => p.id === v.current.to);
+      if (to) { tbShow = true; tbMine = to.id === v.myId; tbColor = colorOf(to.id); tbText = tbMine ? 'あなたの判定です' : to.name + ' の判定です'; }
+    }
+    const tbSig = tbShow ? tbText + '|' + tbColor + '|' + (tbMine ? 1 : 0) : '';
+    if (regionChanged('turnbanner', tbSig)) {
+      tb.classList.toggle('hidden', !tbShow);
+      tb.classList.toggle('mine', tbMine);
+      if (tbShow) {
+        tb.querySelector('.tb-dot').style.background = tbColor;
+        tb.querySelector('.tb-text').textContent = tbText;
+      }
+    }
+  }
+  /* 履歴ポップアップを開いている間は最新の履歴に追随する */
+  if (!$('history-popup').classList.contains('hidden')) renderHistory();
   /* CPU一時停止ボタンは開発者モード＋ホスト＋CPU在席のときだけ出す */
   const cpb = $('btn-cpu-pause');
   if (cpb) cpb.classList.toggle('hidden', !(devMode && isHost && Object.keys(cpus).length > 0));
@@ -961,6 +1021,56 @@ function openFront(player) {
     : '<div>まだありません</div>';
   const hand=document.createElement('div');hand.className='front-hand-count';hand.textContent='手札 '+player.handCount+'枚';body.appendChild(hand);
   popupGuard = Date.now(); $('front-popup').classList.remove('hidden');
+}
+
+/* ---------- ターン履歴（公開済みイベントのみ） ----------
+   ホストが宣言・回し・判定・引き取り等の公開イベントだけで構築した
+   記録（view.history / view.pendingTurn）をターン単位で表示する。
+   常時表示はせず、スタンプバーの「履歴」ボタンからポップアップで開く。
+   他人の手札や未公開のカードの中身は履歴にも含まれない。 */
+function histName(id) {
+  const p = view && view.players ? view.players.find(x => x.id === id) : null;
+  return p ? p.name : '?';
+}
+function histEsc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function historyEntryHtml(e, n) {
+  if (e.kind === 'nohand') {
+    return '<div class="hist-entry"><div class="hist-head">ターン' + n + '</div>' +
+      '<div class="hist-seg">' + histEsc(histName(e.playerId)) + ' は出す番で手札がありませんでした</div></div>';
+  }
+  let h = '<div class="hist-entry' + (e.pending ? ' hist-pending' : '') + '"><div class="hist-head">ターン' + n + (e.pending ? '（進行中）' : '') + '</div>';
+  (e.segments || []).forEach((s, i) => {
+    h += '<div class="hist-seg">' + histEsc(histName(s.from)) + ' が「' + L.TYPE_NAMES[s.declared] + '」と宣言して ' +
+      histEsc(histName(s.to)) + ' へ' + (i === 0 ? '出した' : '回した') + (s.auto ? '（時間切れで自動）' : '') + '</div>';
+  });
+  if (e.pending) {
+    h += '<div class="hist-res">判定待ちです</div>';
+  } else if (e.timedOut) {
+    h += '<div class="hist-res">時間切れのため判定なし。実際のカードは「' + L.TYPE_NAMES[e.card] + '」。' + histEsc(histName(e.placedTo)) + ' が引き取って置きました</div>';
+  } else if (e.judge) {
+    h += '<div class="hist-res">' + histEsc(histName(e.judge)) + ' は『' + (e.claim ? '本当' : '嘘') + '』と判定 → ' +
+      (e.correct ? '正解' : '不正解') + '。実際のカードは「' + L.TYPE_NAMES[e.card] + '」。' + histEsc(histName(e.placedTo)) + ' が置きました</div>';
+  }
+  return h + '</div>';
+}
+function renderHistory() {
+  const body = $('history-popup-body');
+  if (!body || !view) return;
+  const list = view.history || [];
+  let html = '';
+  list.forEach((e, i) => { html += historyEntryHtml(e, i + 1); });
+  if (view.pendingTurn && view.pendingTurn.segments && view.pendingTurn.segments.length) {
+    html += historyEntryHtml({ segments: view.pendingTurn.segments, pending: true }, list.length + 1);
+  }
+  body.innerHTML = html || '<div class="hist-empty">まだ履歴がありません</div>';
+  body.scrollTop = body.scrollHeight;
+}
+function openHistory() {
+  renderHistory();
+  popupGuard = Date.now();
+  $('history-popup').classList.remove('hidden');
 }
 
 /* ---------- テーブル上のカード（出す／回すカードの一人称表示） ----------
@@ -1155,8 +1265,10 @@ function renderStamps() {
   /* スタンプは常時表示せず、下部のタブを押したときだけパネルを展開する */
   bar.innerHTML = '<button id="stamp-tab" class="stamp-tab" aria-expanded="false">スタンプ ▸</button>' +
     '<div id="stamp-panel" class="hidden">' + STAMP_ART.map((s, i) => '<button data-stamp="' + i + '">' + s + '<span class="stamp-name">' + STAMP_LABELS[i] + '</span></button>').join('') + '</div>' +
+    '<button id="btn-history" class="btn small">履歴</button>' +
     '<button id="btn-cpu-pause" class="btn small hidden">CPU一時停止</button>' +
     '<button id="btn-leave-game" class="btn small leave-btn">退室</button>';
+  $('btn-history').addEventListener('click', openHistory);
   const tab = $('stamp-tab'), panel = $('stamp-panel');
   const setStampPanel = open => {
     panel.classList.toggle('hidden', !open);
@@ -1272,6 +1384,8 @@ document.addEventListener('DOMContentLoaded', () => {
   /* 判定ポップアップは自由に閉じられる（判定はフローティングボタンから開き直す） */
   $('judge-popup-close').addEventListener('click', () => { judgeOpen = false; $('judge-popup').classList.add('hidden'); renderGame(); });
   $('btn-open-judge').addEventListener('pointerdown', () => { judgeOpen = true; renderJudgePopup(); renderGame(); });
+  $('history-popup-close').addEventListener('click', () => $('history-popup').classList.add('hidden'));
+  $('history-popup').addEventListener('click', e => { if (e.target === $('history-popup') && Date.now() - popupGuard > 400) $('history-popup').classList.add('hidden'); });
   $('btn-leave-confirm').addEventListener('click', doLeave);
   $('btn-leave-cancel').addEventListener('click', () => $('leave-popup').classList.add('hidden'));
   $('leave-popup').addEventListener('click', e => { if (e.target === $('leave-popup') && Date.now() - popupGuard > 400) $('leave-popup').classList.add('hidden'); });
@@ -1307,15 +1421,27 @@ document.addEventListener('DOMContentLoaded', () => {
     $('title-msg').textContent = '接続しています…';
     joinRoom(code);
   });
-  $('btn-devmode').addEventListener('click', () => {
-    devMode = !devMode;
+  /* 開発者モードは隠しコマンドで切り替える（通常画面に導線は置かない）。
+     タイトル看板の紋章（ゴキブリの絵）を2.5秒以内に5回タップすると ON/OFF が切り替わる */
+  setDevMode = on => {
+    devMode = !!on;
     $('dev-badge').classList.toggle('hidden', !devMode);
-    $('btn-devmode').classList.toggle('dev-on', devMode);
     /* バッジが上段の相手名に重ならないよう、ON時はゲーム画面の上段を右へずらす */
     document.body.classList.toggle('dev-on', devMode);
     // 対局中はCPUを外さない（ロビーでのみ一括解除）
     if (!devMode && hostState && hostState.phase === 'lobby') clearCpus();
     render();
+  };
+  let emblemTaps = [];
+  $('title-emblem').addEventListener('pointerdown', () => {
+    const now = Date.now();
+    emblemTaps = emblemTaps.filter(t => now - t < 2500);
+    emblemTaps.push(now);
+    if (emblemTaps.length >= 5) {
+      emblemTaps = [];
+      setDevMode(!devMode);
+      $('title-msg').textContent = devMode ? '開発者モードをONにしました' : '開発者モードをOFFにしました';
+    }
   });
   $('btn-add-cpu').addEventListener('click', () => { addCpu(); renderRoom(); });
   refreshInstallButton();
@@ -1326,6 +1452,22 @@ document.addEventListener('DOMContentLoaded', () => {
   /* タイトル看板の紋章: ローポリのゴキブリ絵を看板に載せる */
   const emblem = $('title-emblem');
   if (emblem) emblem.innerHTML = svgFor('cockroach');
+  /* 懐中時計もポリゴン表現に統一する: SVGの円（胴・文字盤・吊り輪）を
+     多角形に置き換える。残量の弧だけは長さ計算のため円のままにする */
+  document.querySelectorAll('#timer-watch circle[data-poly]').forEach(c => {
+    const NS = 'http://www.w3.org/2000/svg';
+    const cx = parseFloat(c.getAttribute('cx')), cy = parseFloat(c.getAttribute('cy')), r = parseFloat(c.getAttribute('r'));
+    const n = parseInt(c.getAttribute('data-poly'), 10) || 12;
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 - Math.PI / 2 + Math.PI / n;
+      pts.push((cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1));
+    }
+    const p = document.createElementNS(NS, 'polygon');
+    p.setAttribute('points', pts.join(' '));
+    if (c.getAttribute('class')) p.setAttribute('class', c.getAttribute('class'));
+    c.parentNode.replaceChild(p, c);
+  });
   /* 懐中時計の目盛り（12本）を生成する */
   const ticks = $('watch-ticks');
   if (ticks) {
@@ -1346,10 +1488,29 @@ document.addEventListener('DOMContentLoaded', () => {
     saved.timer = parseInt(e.target.value, 10); persist();
     if (hostState) { hostState.timerSec = saved.timer; hostBroadcast(); }
   });
+  /* 表示中のID（招待コード）はタップでコピーできる。コピーできたことは
+     メッセージで知らせる。招待URLのコピーと合わせて copyText に集約する */
+  const copyText = (text, doneMsg) => {
+    const done = () => { $('room-msg').textContent = doneMsg; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => { fallbackCopy(text); done(); });
+    } else { fallbackCopy(text); done(); }
+  };
+  const fallbackCopy = text => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch (e) { /* ignore */ }
+  };
   $('btn-copy-url').addEventListener('click', () => {
     const url = location.origin + location.pathname + '?room=' + roomCode;
-    if (navigator.clipboard) navigator.clipboard.writeText(url);
-    $('room-msg').textContent = '招待URLをコピーしました';
+    copyText(url, '招待URLをコピーしました');
+  });
+  $('room-code').addEventListener('click', () => {
+    if (roomCode) copyText(roomCode, '招待コード「' + roomCode + '」をコピーしました');
   });
   $('btn-start').addEventListener('click', () => {
     if (isHost && hostState) { show('screen-game'); hostStartGame(); }

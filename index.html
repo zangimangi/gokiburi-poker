@@ -13,10 +13,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=1.2.5">
-<link rel="stylesheet" href="visual3d.css?v=1.2.5">
+<link rel="stylesheet" href="style.css?v=1.2.6">
+<link rel="stylesheet" href="visual3d.css?v=1.2.6">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="game-logic.js?v=1.2.5"></script>
+<script src="game-logic.js?v=1.2.6"></script>
 </head>
 <body>
 
@@ -34,7 +34,7 @@
 <section id="screen-title" class="screen active">
   <div class="title-wrap">
     <div class="signboard title-sign"><div id="title-emblem" aria-hidden="true"></div><h1>ゴキブリポーカー</h1></div>
-    <p class="version">v1.2.5</p>
+    <p class="version">v1.2.6</p>
     <div class="title-form">
       <label>名前 <input id="input-name" type="text" maxlength="10" placeholder="名前"></label>
       <div class="title-actions">
@@ -46,7 +46,6 @@
       </div>
       <p id="title-msg" class="msg"></p>
       <div class="title-sub">
-        <button id="btn-devmode" class="btn small">開発者モード</button>
         <label class="chk"><input type="checkbox" id="chk-se" checked> 効果音</label>
         <label class="chk"><input type="checkbox" id="chk-bgm" checked> BGM</label>
       </div>
@@ -91,6 +90,7 @@
 <!-- ゲーム -->
 <section id="screen-game" class="screen">
   <div id="others-row"></div>
+  <div id="turn-banner" class="hidden"><span class="tb-dot"></span><span class="tb-text"></span></div>
   <div id="flow-row">
     <div id="flow-text">待機中</div>
     <div id="flow-card"></div>
@@ -112,9 +112,9 @@
         </radialGradient>
       </defs>
       <rect class="watch-crown" x="42" y="10" width="16" height="9" rx="2"/>
-      <circle class="watch-loop" cx="50" cy="7" r="6.5"/>
-      <circle class="watch-body" cx="50" cy="68" r="43"/>
-      <circle class="watch-face" cx="50" cy="68" r="35.5"/>
+      <circle class="watch-loop" cx="50" cy="7" r="6.5" data-poly="10"/>
+      <circle class="watch-body" cx="50" cy="68" r="43" data-poly="14"/>
+      <circle class="watch-face" cx="50" cy="68" r="35.5" data-poly="12"/>
       <circle id="watch-arc" cx="50" cy="68" r="39.5" transform="rotate(-90 50 68)"/>
       <g id="watch-ticks"></g>
       <g id="watch-hand">
@@ -137,6 +137,7 @@
   <div id="judge-popup" class="popup-overlay judge-overlay hidden"><div class="popup-box paper-panel"><p id="judge-popup-title"></p><div id="judge-popup-body"></div><button id="judge-popup-close" class="btn">閉じる</button></div></div>
   <div id="table-card" class="hidden"></div>
   <div id="leave-popup" class="popup-overlay hidden"><div class="popup-box paper-panel"><p id="leave-popup-title">対局を退室しますか？</p><div class="overlay-actions"><button id="btn-leave-confirm" class="btn primary">退室する</button><button id="btn-leave-cancel" class="btn">やめる</button></div></div></div>
+  <div id="history-popup" class="popup-overlay hidden"><div class="popup-box paper-panel"><p id="history-popup-title">ターンの履歴</p><div id="history-popup-body"></div><button id="history-popup-close" class="btn">閉じる</button></div></div>
   <button id="btn-open-judge" class="btn primary judge-float hidden">判定する</button>
   <div id="wait-overlay" class="overlay hidden">
     <div class="overlay-box paper-panel">
@@ -201,9 +202,9 @@
   </div>
 </div>
 
-<script src="app.js?v=1.2.5"></script>
-<script src="vendor/three.min.js?v=1.2.5"></script>
-<script src="scene3d.js?v=1.2.5"></script>
-<script src="visual3d.js?v=1.2.5"></script>
+<script src="app.js?v=1.2.6"></script>
+<script src="vendor/three.min.js?v=1.2.6"></script>
+<script src="scene3d.js?v=1.2.6"></script>
+<script src="visual3d.js?v=1.2.6"></script>
 </body>
 </html>
