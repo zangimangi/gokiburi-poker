@@ -24,3 +24,6 @@ https://zangimangi.github.io/gokiburi-poker/
 - 仕様の正本は [SPEC.md](SPEC.md) です
 - 静的サイト（HTML/CSS/JS、ビルドなし）を GitHub Pages で配信し、通信は PeerJS（WebRTC DataChannel）によるP2P接続で、ホストが進行の権威を持ちます
 - 開発者モード（タイトル画面）では、テストプレイ用CPUを追加して1人で対局フローを確認できます
+- v1.2.0: 背景は Three.js によるローポリ3Dシーンで、WebGL を使えない環境では従来の2D背景にフォールバックします
+- v1.2.0: 宣言はプレイヤーの席から吹き出しで表示します
+- v1.2.0: カードの流れは席を結ぶ矢印で視覚表示します

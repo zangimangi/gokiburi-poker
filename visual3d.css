@@ -1,0 +1,35 @@
+/* ゴキブリポーカー v1.2.0 — Three.js ローポリ3D背景（scene3d.js）。
+   style.css の後に読み込み、scene3d.js が最初のフレームを描画した場合だけ
+   body.has3d を付ける。WebGL を使えない環境では従来の2D背景にフォールバックする。 */
+/* ---- 3D canvas layer ---- */
+#scene3d{position:fixed;inset:0;z-index:0;pointer-events:none;background:#070302}
+#scene3d canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.screen{position:relative;z-index:1}
+body.has3d{background-color:#070302;background-image:none}
+/* ---- game screen: let the 3D table and figures show through ---- */
+body.has3d .other-chip{background-image:linear-gradient(180deg,rgba(16,9,4,.10),rgba(16,9,4,.38) 62%,rgba(10,5,2,.66));background-color:transparent;box-shadow:inset 0 1px rgba(220,157,76,.16),inset 0 -3px rgba(5,3,2,.5),0 6px 12px rgba(0,0,0,.35)}
+body.has3d .other-chip::before{display:none}
+body.has3d #others-row::after{display:none}
+body.has3d #flow-row{background-image:none;background-color:transparent;box-shadow:none}
+body.has3d #bottom-row::before{display:none}
+/* ---- declaration: central sign is replaced by a speech bubble ---- */
+#decl-overlay{background:transparent;pointer-events:none}
+#decl-overlay .decl-sign{display:none}
+#decl-bubble{position:absolute;z-index:36;transform:translateX(-50%) rotate(-1.2deg);max-width:62%;background-image:linear-gradient(180deg,rgba(255,252,230,.5),transparent 30%),radial-gradient(ellipse at 18% 24%,rgba(101,70,34,.16) 0 1px,transparent 3px),radial-gradient(ellipse at 76% 68%,rgba(92,61,28,.13) 0 1.5px,transparent 4px),radial-gradient(ellipse at 42% 82%,rgba(120,86,42,.10) 0 1px,transparent 3px);background-size:auto,auto,auto,auto;background-color:#e6d3a3;color:#382416;border:2px solid #49351f;border-radius:calc(var(--u)*11);padding:calc(var(--u)*5) calc(var(--u)*13);font-weight:900;font-size:max(15px,calc(var(--u)*18));letter-spacing:.04em;white-space:nowrap;box-shadow:0 3px 0 #54401f,0 10px 16px rgba(5,2,1,.55);pointer-events:none}
+#decl-bubble::before{content:"";position:absolute;left:50%;top:calc(var(--u)*-8);width:calc(var(--u)*14);height:calc(var(--u)*14);transform:translateX(-50%) rotate(45deg);background:#ecdcb0;border-left:2px solid #49351f;border-top:2px solid #49351f}
+#decl-bubble.from-me::before{top:auto;bottom:calc(var(--u)*-8);transform:translateX(-50%) rotate(225deg)}
+#decl-bubble.pop{animation:bubble-pop .18s ease-out}
+@keyframes bubble-pop{from{transform:translateX(-50%) rotate(-1.2deg) scale(.55);opacity:.4}to{transform:translateX(-50%) rotate(-1.2deg) scale(1);opacity:1}}
+/* ---- pass-chain arrows over the table ---- */
+#chain-svg{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;overflow:visible}
+#chain-svg .ch-seg{fill:none;stroke-linecap:round}
+#chain-svg .ch-old{stroke:#b9a888;stroke-width:2;opacity:.55}
+#chain-svg .ch-last{stroke:#e8c877;stroke-width:3.5;filter:drop-shadow(0 2px 2px rgba(0,0,0,.65))}
+#chain-svg .ch-badge.ch-old{fill:#4a3a24;stroke:#b9a888;stroke-width:1}
+#chain-svg .ch-badge.ch-last{fill:#6a4a16;stroke:#e8c877;stroke-width:1.5}
+#chain-svg .ch-num{fill:#ffeec2;font-size:10px;font-weight:800;text-anchor:middle}
+#chain-svg .ch-dot{fill:#e8c877;stroke:#241605;stroke-width:1.5}
+#flow-card.slide-in{animation:slide-in .38s cubic-bezier(.18,.72,.25,1) both}
+#reveal-card .cardface{animation:flip-in .48s cubic-bezier(.17,.74,.24,1) both;transform-origin:center}
+@keyframes slide-in{from{transform:perspective(640px) translateX(-58px) translateY(-10px) rotateY(30deg) rotateX(10deg);opacity:0}65%{transform:perspective(640px) translateX(4px) rotateY(-5deg);opacity:1}to{transform:perspective(640px);opacity:1}}
+@keyframes flip-in{from{transform:perspective(680px) rotateY(112deg) rotateX(12deg) scale(2.1);opacity:.2}to{transform:perspective(680px) rotateY(0) scale(2.1);opacity:1}}

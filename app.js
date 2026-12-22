@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.1.4 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.1.4';
+/* ゴキブリポーカー v1.2.0 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.2.0';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -743,6 +743,7 @@ function renderGame() {
   v.players.filter(p => p.id !== v.myId).forEach(p => {
     const div = document.createElement('div');
     div.className = 'other-chip';
+    div.style.setProperty('--pc', colorOf(p.id));
     const isTurn = v.current ? (v.current.to === p.id || v.current.from === p.id) : (v.starterId === p.id && v.gamePhase === 'play');
     if (isTurn) div.classList.add('turn');
     if (sel.mode === 'play' && isMyPlayTurn()) div.classList.add('selectable');
