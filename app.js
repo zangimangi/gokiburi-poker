@@ -1,5 +1,5 @@
 'use strict';
-/* ゴキブリポーカー v1.0.4 - PeerJS ホスト権威クライアント */
+/* ゴキブリポーカー v1.0.5 - PeerJS ホスト権威クライアント */
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -470,6 +470,7 @@ function joinRoom(code) {
         enterRoom();
       }
       else if (msg.t === 'joinError') { joined = true; failJoinSilent(msg.message); }
+      else if (msg.t === 'hostLeft') showGameInvalid('ホストが退室したため、このゲームは無効になりました。');
       else if (msg.t === 'peekResult') onPeekResult(msg);
       else if (msg.t === 'se') playSe(msg.kind);
     });
@@ -500,11 +501,7 @@ function joinRoom(code) {
   }
 }
 function onHostGone() {
-  if (view && (view.phase === 'game')) {
-    $('wait-text').textContent = 'ホストとの接続が切れたため、このゲームは無効になりました。';
-    $('wait-overlay').classList.remove('hidden');
-    setTimeout(() => { location.href = location.pathname; }, 3500);
-  }
+  showGameInvalid('ホストとの接続が切れたため、このゲームは無効になりました。');
 }
 function sendAction(action) {
   ensureAudio();
@@ -837,15 +834,41 @@ function renderStamps() {
   const bar = $('stamp-bar');
   if (bar.dataset.built) return;
   bar.dataset.built = '1';
-  bar.innerHTML = '<span class="stamp-label">スタンプ</span>' + STAMP_ART.map((s, i) => '<button data-stamp="' + i + '">' + s + '</button>').join('');
+  bar.innerHTML = '<span class="stamp-label">スタンプ</span>' + STAMP_ART.map((s, i) => '<button data-stamp="' + i + '">' + s + '</button>').join('') +
+    '<button id="btn-leave-game" class="btn small leave-btn">退室</button>';
   bar.querySelectorAll('[data-stamp]').forEach(b => b.addEventListener('click', () => {
     const now = Date.now();
     if (now < stampCooldownUntil) return;
     stampCooldownUntil = now + 3000;
     sendStamp(parseInt(b.getAttribute('data-stamp'), 10));
-    bar.querySelectorAll('button').forEach(x => { x.disabled = true; });
-    setTimeout(() => bar.querySelectorAll('button').forEach(x => { x.disabled = false; }), 3000);
+    bar.querySelectorAll('[data-stamp]').forEach(x => { x.disabled = true; });
+    setTimeout(() => bar.querySelectorAll('[data-stamp]').forEach(x => { x.disabled = false; }), 3000);
   }));
+  $('btn-leave-game').addEventListener('click', leaveGame);
+}
+
+/* ---------- ゲーム中の退室 ---------- */
+function leaveGame() {
+  if (!window.confirm('対局を退室しますか？')) return;
+  if (isHost && hostState) {
+    // ホスト退室はゲーム即無効。残ったゲストへ先に通知する
+    hostState.members.forEach(m => {
+      if (m.id !== myId && m.conn && m.connected) { try { m.conn.send({ t: 'hostLeft' }); } catch (e) { /* ignore */ } }
+    });
+  }
+  // ゲストの退室は切断と同じ扱い（ホスト側は60秒再接続待ち→無効）。
+  // どちらの場合も本人は待ち時間なく即タイトルへ戻る
+  location.href = location.pathname;
+}
+let invalidShown = false;
+function showGameInvalid(message) {
+  if (invalidShown) return;
+  if (view && view.phase !== 'lobby') {
+    invalidShown = true;
+    $('wait-text').textContent = message;
+    $('wait-overlay').classList.remove('hidden');
+    setTimeout(() => { location.href = location.pathname; }, 3500);
+  }
 }
 
 /* ---------- ホーム画面に追加 (Junderと同じ方式) ---------- */
