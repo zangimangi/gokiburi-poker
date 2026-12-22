@@ -31,9 +31,7 @@ body.with-call #reveal-word{font-size:calc(var(--u)*24);opacity:.85;text-shadow:
 /* ---- (v1.2.7) the airborne pass-chain arrows (#chain-svg) were
    removed: pass movement is shown only by the trails crawling on the
    3D tabletop and the target-selection aim arrow ---- */
-#flow-card.slide-in{animation:slide-in .38s cubic-bezier(.18,.72,.25,1) both}
 #reveal-card .cardface{animation:flip-in .3s ease-out both;transform-origin:center}
-@keyframes slide-in{from{transform:perspective(640px) translateX(-58px) translateY(-10px) rotateY(30deg) rotateX(10deg);opacity:0}65%{transform:perspective(640px) translateX(4px) rotateY(-5deg);opacity:1}to{transform:perspective(640px);opacity:1}}
 @keyframes flip-in{from{transform:perspective(680px) rotateY(-14deg) scale(1.74);opacity:.6}to{transform:perspective(680px) rotateY(0) scale(1.8);opacity:1}}
 
 /* ---- PS2-style UI: squared frames, hard bevels, low-res facet textures ----
@@ -685,21 +683,17 @@ body.texui #btn-leave-game,body.texui #btn-set-leave{
 }
 
 /* ---- v1.3.3 ----
-   (1) face-down cards lie flat on the tabletop. The card in transit in
-   the flow row used to stand upright showing only its back; it now lies
-   face-down with the same tilt and contact shadow as the played card
-   (#table-card .table-back, v1.2.3), so every face-down card on the
-   table reads as a card lying on the desk. The peeked state (only the
-   player who looked sees it) lifts the near edge toward the viewer
-   instead of twisting a standing card. The slide-in travel animation
-   lives on #flow-card itself and is untouched. */
-#flow-card .cardback{
-  transform:perspective(520px) rotateX(48deg) rotate(-3deg);
-  box-shadow:inset 0 0 0 2px rgba(255,246,214,.35),inset 0 0 calc(var(--u)*10) rgba(122,84,28,.38),0 16px 20px rgba(0,0,0,.55);
-}
-#flow-card .cardback.peeked{
+   (1) face-down cards lie flat on the background tabletop. (v1.3.4:
+   the current card is no longer shown in the flow row at all — it is
+   always placed on the 3D table via #table-card, lying face-down with
+   the tilt and contact shadow of .table-back. The peeked state, seen
+   only by the receiver who looked, lifts the near edge of the table
+   card toward the viewer. When a pass moves the card, .place-anim
+   replays the put-down motion on the table.) */
+#table-card .table-back.peeked{
   transform:perspective(520px) rotateX(33deg) rotateY(-12deg) rotate(-5deg);
 }
+#table-card.place-anim{animation:tableplace .22s ease-out}
 /* (2) my remaining hand count sits at the bottom of my front board.
    The board becomes a flex column so the count is pinned to the bottom
    edge (margin-top:auto) while the taken-card rows stack from the top. */
@@ -768,3 +762,30 @@ body.texui .seat-name{background-image:none}
 @media (max-width:700px), (pointer:coarse) and (max-height:540px){
   #bottom-row{padding-right:calc(15.3% - var(--u)*7)}
 }
+/* (v1.3.4, item 8 expanded to PC) the stamp lane applies at every
+   width, not only phone widths: on PC the front board is anchored to
+   the bottom and grows upward (max-height 50dvh), reaching the
+   vertically centred stamp toggle and overlapping it. Reserving the
+   same 44u lane on both sides of the bottom row keeps the board
+   clear of the toggle at all widths; the fan-centre padding is
+   recomputed for the symmetric margins. */
+#bottom-row{margin-left:calc(var(--u)*44);margin-right:calc(var(--u)*44);padding-right:calc(15.3% - var(--u)*7)}
+@media (min-width:1000px){
+  #bottom-row{padding-right:calc(13% - var(--u)*5)}
+}
+/* (v1.3.4, item 12) the front popup (mine / opponents) is wider and
+   lays its rows out in two columns, so a front with many kinds fits
+   whole — no clipped rows and no scrolling — even on short phone
+   screens. The in-panel front list (bottom-left board) is unchanged. */
+#front-popup .popup-box{width:min(94%,calc(var(--u)*520));max-width:min(94%,calc(var(--u)*520));max-height:94dvh}
+#front-popup .front-rows{display:grid;grid-template-columns:1fr 1fr;column-gap:calc(var(--u)*14)}
+/* (v1.3.4, item 13) the action/result banner is pinned to the top of
+   the game screen and stacked above the seat name labels, and the
+   labels move down out of the banner band (they still sit above the
+   figures' heads). The banner band is slimmer than before so the
+   labels only need a small shift. Turn announcements stay removed
+   (item 4): the banner shows declarations, actions and results. */
+#flow-row{position:relative;z-index:48;min-height:calc(var(--u)*30);padding:calc(var(--u)*2) 0}
+#flow-text{font-size:max(12px,calc(var(--u)*14))}
+#flow-text .decl{font-size:max(13px,calc(var(--u)*16))}
+.seat-name{margin-top:calc(var(--u)*66)}
