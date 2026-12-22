@@ -13,9 +13,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=1.1.0">
+<link rel="stylesheet" href="style.css?v=1.1.1">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="game-logic.js?v=1.1.0"></script>
+<script src="game-logic.js?v=1.1.1"></script>
 </head>
 <body>
 
@@ -31,7 +31,7 @@
 <section id="screen-title" class="screen active">
   <div class="title-wrap">
     <div class="signboard title-sign"><h1>ゴキブリポーカー</h1></div>
-    <p class="version">v1.1.0</p>
+    <p class="version">v1.1.1</p>
     <div class="title-form">
       <label>名前 <input id="input-name" type="text" maxlength="10" placeholder="名前"></label>
       <div class="title-actions">
@@ -104,6 +104,7 @@
   <div id="reveal-overlay" class="big-overlay hidden"><div id="reveal-card"></div><div id="reveal-word"></div></div>
   <div id="front-popup" class="popup-overlay hidden"><div class="popup-box paper-panel"><p id="front-popup-title"></p><div id="front-popup-body"></div><button id="front-popup-close" class="btn">閉じる</button></div></div>
   <div id="play-popup" class="popup-overlay hidden"><div class="popup-box paper-panel"><p id="play-popup-title"></p><div id="play-popup-body"></div><button id="play-popup-close" class="btn">やめる</button></div></div>
+  <div id="leave-popup" class="popup-overlay hidden"><div class="popup-box paper-panel"><p id="leave-popup-title">対局を退室しますか？</p><div class="overlay-actions"><button id="btn-leave-confirm" class="btn primary">退室する</button><button id="btn-leave-cancel" class="btn">やめる</button></div></div></div>
   <button id="btn-rules-game" class="btn small rules-float">ルール</button>
   <div id="wait-overlay" class="overlay hidden">
     <div class="overlay-box paper-panel">
@@ -168,6 +169,6 @@
   </div>
 </div>
 
-<script src="app.js?v=1.1.0"></script>
+<script src="app.js?v=1.1.1"></script>
 </body>
 </html>

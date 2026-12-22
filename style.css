@@ -36,3 +36,14 @@ body::before{opacity:.10;background-image:var(--lp-dust)}
 .decl-grid button{background-image:var(--lp-paper);background-color:#dfcb9b}
 .stamp-pop{background-image:var(--lp-paper);background-color:#e0cd9e}
 .play-target-row{background-image:var(--lp-paper)}
+
+/* --- v1.1.1: 自分の場のスタンプ表示位置／開発者バッジの重なり回避／宣言ポップアップの選択中カード --- */
+#my-front{position:relative}
+body.dev-on #others-row{margin-left:calc(var(--u)*124)}
+.play-card-info{display:flex;align-items:center;gap:calc(var(--u)*8);margin-bottom:calc(var(--u)*8);font-weight:bold}
+.play-card-info .cardface{width:calc(var(--u)*38);height:calc(var(--u)*48);flex:none}
+.play-card-info .cardface svg{width:calc(var(--u)*26);height:calc(var(--u)*26)}
+.play-card-name{font-size:max(14px,calc(var(--u)*16))}
+.front-counts{display:inline-flex;gap:3px;flex-wrap:wrap;align-items:center}
+.play-target-row{flex-wrap:wrap}
+#leave-popup-title{font-weight:bold;margin-bottom:8px}
