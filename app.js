@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.2.4 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.2.4';
+/* ゴキブリポーカー v1.2.5 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.2.5';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -30,7 +30,7 @@ const ART = {
 function svgFor(type, cls) {
   return '<svg class="' + (cls || '') + '" viewBox="0 0 64 64" aria-label="' + L.TYPE_NAMES[type] + '">' + ART[type].body + '</svg>';
 }
-function cardFaceHtml(type) { return '<div class="cardface">' + svgFor(type) + '<div class="cband" style="background:' + ART[type].color + '"><span>' + L.TYPE_NAMES[type] + '</span></div></div>'; }
+function cardFaceHtml(type) { return '<div class="cardface" data-t="' + type + '">' + svgFor(type) + '<div class="cband" style="background:' + ART[type].color + '"><span>' + L.TYPE_NAMES[type] + '</span></div></div>'; }
 
 /* ---------- 保存 ---------- */
 const SAVE_KEY = 'gokiburi-poker-v1';
@@ -80,6 +80,9 @@ let playStep = { card: null, declared: null };
 function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   if (id !== 'screen-rules') prevScreen = id;
+  /* ルールへの導線は全画面共通で右上角に固定（ルール画面自体では隠す） */
+  const rg = $('btn-rules-global');
+  if (rg) rg.classList.toggle('hidden', id === 'screen-rules');
 }
 
 /* ---------- ネットワーク状態 ---------- */
@@ -770,7 +773,7 @@ function renderGame() {
   const v = view;
   if (!v || !v.players) return;
   const colorOf = id => PLAYER_COLORS[Math.max(0, v.players.findIndex(x => x.id === id)) % PLAYER_COLORS.length];
-  const mine = isMyPlayTurn() || isMyDecideTurn(); const screen = $('screen-game');
+  const mine = isMyPlayTurn() || isMyDecideTurn();
   /* 制限時間切れ等で自分の番が終わっていたら、開いたままの出す/回すポップアップを
      閉じてから自動解決の表示に進む（裏で進行してモーダルだけ残る状態をなくす） */
   if (!$('play-popup').classList.contains('hidden') && !mine) {
@@ -782,7 +785,7 @@ function renderGame() {
   if (myDecideNow && !renderGame._wasDecide) judgeOpen = true;
   if (!myDecideNow) judgeOpen = false;
   renderGame._wasDecide = myDecideNow;
-  screen.classList.toggle('my-turn', mine); if (mine) screen.style.setProperty('--mycolor', colorOf(v.myId));
+  /* 自分の番の知らせは効果音のみ（自分のUIを囲う色枠は付けない） */
   const activeKey = v.current && [v.current.from,v.current.to,v.current.declared,(v.current.actors||[]).length].join('|');
   if (activeKey && activeKey !== renderGame._currentKey) { const d=$('decl-overlay'); $('decl-big').textContent=L.TYPE_NAMES[v.current.declared]+'！'; d.classList.remove('hidden'); setTimeout(()=>d.classList.add('hidden'),900); }
   const wasMine=!!renderGame._mine; if(mine&&!wasMine) playSe('knock'); renderGame._mine=mine;
@@ -863,8 +866,18 @@ function renderGame() {
       }
     }
   }else{ov.classList.add('hidden');renderGame._revealKey=null;}
-  const bar=$('timer-bar'),fill=$('timer-bar-fill'),tt=$('timer-text'),showTimer=v.reconnectLeft==null&&v.timerSec>0&&(v.gamePhase==='play'||v.gamePhase==='decide');
-  bar.classList.toggle('hidden',!showTimer); if(showTimer){fill.style.width=(v.timeLeft/v.timerSec*100)+'%';fill.classList.toggle('low',v.timeLeft<=10);tt.textContent=v.timeLeft<=10?v.timeLeft+'秒':'';}else tt.textContent='';
+  /* 制限時間は懐中時計で示す: 針が1周=制限時間全体、周囲の弧が残量。
+     残り10秒で赤く光り、秒数を時計の中に出す。「なし」では時計自体を出さない */
+  const watch=$('timer-watch'),showTimer=v.reconnectLeft==null&&v.timerSec>0&&(v.gamePhase==='play'||v.gamePhase==='decide');
+  watch.classList.toggle('hidden',!showTimer);
+  if(showTimer){
+    const frac=Math.max(0,Math.min(1,v.timeLeft/v.timerSec));
+    const hand=$('watch-hand'); if(hand) hand.setAttribute('transform','rotate('+((1-frac)*360).toFixed(1)+' 50 68)');
+    const arc=$('watch-arc'); if(arc){const C=2*Math.PI*39.5; arc.style.strokeDasharray=(frac*C).toFixed(1)+' '+C.toFixed(1);}
+    watch.classList.toggle('low',v.timeLeft<=10);
+    $('watch-sec').textContent=v.timeLeft<=10?String(v.timeLeft):'';
+    $('timer-text').textContent='';
+  }
   /* 下段: 自分の場（要約は全種類を正しく表示し、タップで内訳ポップアップを開く） */
   const mf = $('my-front');
   const myStamp = v.stamps && v.stamps[v.myId];
@@ -1309,9 +1322,24 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btn-install').addEventListener('click', onInstallClick);
   $('btn-install-close').addEventListener('click', () => $('install-sheet').classList.add('hidden'));
   $('install-sheet').addEventListener('click', e => { if (e.target === $('install-sheet')) $('install-sheet').classList.add('hidden'); });
-  $('btn-rules-title').addEventListener('click', () => show('screen-rules'));
-  $('btn-rules-room').addEventListener('click', () => show('screen-rules'));
-  $('btn-rules-game').addEventListener('click', () => show('screen-rules'));
+  $('btn-rules-global').addEventListener('click', () => show('screen-rules'));
+  /* タイトル看板の紋章: ローポリのゴキブリ絵を看板に載せる */
+  const emblem = $('title-emblem');
+  if (emblem) emblem.innerHTML = svgFor('cockroach');
+  /* 懐中時計の目盛り（12本）を生成する */
+  const ticks = $('watch-ticks');
+  if (ticks) {
+    const NS = 'http://www.w3.org/2000/svg';
+    for (let i = 0; i < 12; i++) {
+      const ln = document.createElementNS(NS, 'line');
+      const major = i % 3 === 0;
+      ln.setAttribute('x1', '50'); ln.setAttribute('y1', major ? '36.5' : '38.5');
+      ln.setAttribute('x2', '50'); ln.setAttribute('y2', '41.5');
+      ln.setAttribute('class', major ? 'tick-major' : 'tick-minor');
+      ln.setAttribute('transform', 'rotate(' + (i * 30) + ' 50 68)');
+      ticks.appendChild(ln);
+    }
+  }
   $('btn-rules-back').addEventListener('click', () => show(prevScreen === 'screen-rules' ? 'screen-title' : prevScreen));
   $('select-timer').addEventListener('change', e => {
     if (!isHost) return;

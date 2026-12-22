@@ -1,4 +1,4 @@
-/* ゴキブリポーカー v1.2.4 — DOM integration for the 3D scene:
+/* ゴキブリポーカー v1.2.5 — DOM integration for the 3D scene:
    - syncs 3D seat count / player colors with the game view
    - renders the declaration as a speech bubble from the declarer's seat
      (the central sign overlay itself is hidden by visual-sample4.css)
@@ -157,8 +157,12 @@
     bubbleTimer = setTimeout(hideBubble, 1400);
   }
   function hideBubble() { bubble.classList.add('hidden'); }
+  var declWasVisible = false;
   new MutationObserver(function () {
-    if (!$('decl-overlay').classList.contains('hidden')) showBubble(); else hideBubble();
+    var vis = !$('decl-overlay').classList.contains('hidden');
+    if (vis === declWasVisible) return; /* transitions only (see judge bubble) */
+    declWasVisible = vis;
+    if (vis) showBubble(); else hideBubble();
   }).observe($('decl-overlay'), { attributes: true, attributeFilter: ['class'] });
 
   /* ---------- judge call bubble (other players only) ----------
@@ -171,7 +175,11 @@
   judgeBubble.innerHTML = '<span id="judge-bubble-text"></span>';
   screen.appendChild(judgeBubble);
   var judgeBubbleTimer = null;
+  var judgeShownSig = null;    /* signature of the reveal now being shown */
+  var judgeWasVisible = false; /* overlay visibility at the last observer call */
   function hideJudgeBubble() {
+    judgeShownSig = null;
+    clearTimeout(judgeBubbleTimer);
     judgeBubble.classList.add('hidden');
     /* NOTE: the with-call flag lives on body, not on #reveal-overlay:
        the observer below watches #reveal-overlay's class, so touching
@@ -183,9 +191,18 @@
     var v = getView();
     var lr = v && v.lastReveal;
     if (!lr || lr.timedOut || !lr.to || lr.to === v.myId || typeof lr.correct !== 'boolean') return;
+    /* Flicker fix (v1.2.5): during a reveal, renderGame rewrites the
+       overlay's class attribute on every host broadcast (~500ms), so
+       this observer kept re-firing and showJudgeBubble restarted the
+       pop animation each time — the bubble pulsed for the whole reveal.
+       Showing is now idempotent per reveal: the same reveal never
+       re-pops, and the bubble stays up until the reveal ends. */
+    var sig = [lr.card, lr.declared, lr.to, lr.placedTo, lr.correct].join('|');
+    if (sig === judgeShownSig && !judgeBubble.classList.contains('hidden')) return;
+    judgeShownSig = sig;
     var others = othersOf(v);
     var idx = others.findIndex(function (p) { return p.id === lr.to; });
-    if (idx < 0) return;
+    if (idx < 0) { judgeShownSig = null; return; }
     var isTrue = lr.card === lr.declared;
     var callTrue = lr.correct === isTrue; /* judge() sets correct = (isTrue === claimTrue) */
     $('judge-bubble-text').textContent = callTrue ? '本当！' : '嘘！';
@@ -195,11 +212,16 @@
     placeUnderPlate(judgeBubble, idx, others.length);
     judgeBubble.classList.add('pop');
     document.body.classList.add('with-call');
+    /* stay for the whole reveal (3s); hiding is driven by the overlay
+       observer below — this timer is only a safety net */
     clearTimeout(judgeBubbleTimer);
-    judgeBubbleTimer = setTimeout(hideJudgeBubble, 1700);
+    judgeBubbleTimer = setTimeout(hideJudgeBubble, 3400);
   }
   new MutationObserver(function () {
-    if (!$('reveal-overlay').classList.contains('hidden')) showJudgeBubble(); else hideJudgeBubble();
+    var vis = !$('reveal-overlay').classList.contains('hidden');
+    if (vis === judgeWasVisible) return; /* react only to real transitions */
+    judgeWasVisible = vis;
+    if (vis) showJudgeBubble(); else hideJudgeBubble();
   }).observe($('reveal-overlay'), { attributes: true, attributeFilter: ['class'] });
 
   /* ---------- stamp bubbles ----------
@@ -341,16 +363,25 @@
   window.addEventListener('resize', function () { chainSig = ''; drawChain(); });
 
   /* ---------- target-selection arrow (play / pass target picking) ----------
-     A thick, dashed, crawling arrow that runs over the table from the
-     card in front of the player to the seat being targeted. Deliberately
-     unlike the chain arrows above (thin solid gold history lines with
-     order numbers): this one is orange-red, animated, and exists only
-     while a target row is hovered / being confirmed. */
+     The arrow crawls across the background table itself: when the 3D
+     scene is live, scene3d.js draws a chevron trail lying flat on the
+     tabletop, scrolling toward the targeted seat (GP3D.setAim). The
+     SVG below is only the no-WebGL fallback; it also runs along the
+     table band (near edge -> far edge under the seat), not up to the
+     figure's head. Deliberately unlike the chain arrows above (thin
+     solid gold history lines): thick, dashed, animated, lamplight gold,
+     and present only while a target is hovered / being confirmed. */
   var aimSvg = document.createElementNS(NS, 'svg');
   aimSvg.id = 'aim-svg';
   screen.appendChild(aimSvg);
   var aimTargetId = null;
+  function aimIndex() {
+    var v = getView();
+    if (!v || !aimTargetId || !v.players) return -1;
+    return othersOf(v).findIndex(function (p) { return p.id === aimTargetId; });
+  }
   function drawAim() {
+    if (window.GP3D && window.GP3DReady) { if (aimSvg.innerHTML) aimSvg.innerHTML = ''; return; }
     if (!aimTargetId) { if (aimSvg.innerHTML) aimSvg.innerHTML = ''; return; }
     var v = getView();
     if (!v || !v.players || !$('screen-game').classList.contains('active')) { aimSvg.innerHTML = ''; return; }
@@ -360,19 +391,28 @@
     var W = screen.clientWidth, H = screen.clientHeight;
     aimSvg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     var a = headAnchor(idx, others.length);
-    var sx = W * 0.5, sy = H * 0.82;
-    var tx = a.x, ty = a.y + H * 0.10;
-    var cx = (sx + tx) / 2, cy = (sy + ty) / 2 + H * 0.07;
+    var sx = W * 0.5, sy = H * 0.865;
+    var tx = a.x, ty = H * 0.52;
+    var cx = sx + (tx - sx) * 0.5, cy = H * 0.80;
     var d = 'M' + sx + ' ' + sy + ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + tx + ' ' + ty.toFixed(1);
     aimSvg.innerHTML =
-      '<defs><marker id="aim-head" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff6a2a" stroke="#2e1408" stroke-width="1"/></marker></defs>' +
-      '<circle class="aim-ring" cx="' + tx + '" cy="' + ty.toFixed(1) + '" r="17"/>' +
+      '<defs><marker id="aim-head" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffd98a" stroke="#2e1c06" stroke-width="1"/></marker></defs>' +
+      '<ellipse class="aim-ring" cx="' + tx + '" cy="' + ty.toFixed(1) + '" rx="21" ry="7"/>' +
       '<path class="aim-edge" d="' + d + '"/>' +
       '<path class="aim-line" d="' + d + '" marker-end="url(#aim-head)"/>' +
       '<circle class="aim-dot" cx="' + sx + '" cy="' + sy + '" r="5"/>';
   }
-  window.__aimAt = function (id) { aimTargetId = id; drawAim(); };
-  window.__aimOff = function () { aimTargetId = null; if (aimSvg.innerHTML) aimSvg.innerHTML = ''; };
+  window.__aimAt = function (id) {
+    aimTargetId = id;
+    var idx = aimIndex();
+    if (window.GP3D && idx >= 0) window.GP3D.setAim(idx);
+    drawAim();
+  };
+  window.__aimOff = function () {
+    aimTargetId = null;
+    if (window.GP3D) window.GP3D.setAim(null);
+    if (aimSvg.innerHTML) aimSvg.innerHTML = '';
+  };
   setInterval(drawAim, 350);
 
   /* ---------- seat name labels + touch zones over the 3D figures ----------

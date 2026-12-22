@@ -1,4 +1,4 @@
-/* ゴキブリポーカー v1.2.2 — real low-poly 3D background (Three.js r128).
+/* ゴキブリポーカー v1.2.5 — real low-poly 3D background (Three.js r128).
    A dirty hut interior rendered at low internal resolution with vertex
    snapping, flat-shaded primitive-built figures seated around a table.
    DOM UI stays on top; this layer never intercepts input. */
@@ -360,6 +360,8 @@
     1: [0], 2: [-38, 38], 3: [-52, 0, 52], 4: [-62, -21, 21, 62], 5: [-72, -36, 0, 36, 72]
   };
   var figures = [];
+  var seatAnglesCur = [];
+  var aimIdxCur = null;
   function setSeats(colors) {
     while (seatGroup.children.length) {
       var old = seatGroup.children.pop();
@@ -368,6 +370,11 @@
     figures = [];
     var m = Math.max(1, Math.min(5, colors.length));
     var angles = SEAT_ANGLES[m];
+    seatAnglesCur = angles.slice();
+    if (aimIdxCur !== null) {
+      if (aimIdxCur < seatAnglesCur.length) buildAim(aimIdxCur);
+      else { aimGroup.visible = false; aimIdxCur = null; }
+    }
     for (var i = 0; i < m; i++) {
       var a = angles[i] * Math.PI / 180;
       var fig = buildFigure(i % 3, CLOTH[i % CLOTH.length], SKIN[i % SKIN.length], HAIR[i % HAIR.length], colors[i] || '#888888');
@@ -382,12 +389,95 @@
     }
   }
 
+  /* ---------- target-selection trail crawling on the table ----------
+     A ribbon of chevrons lying flat on the real tabletop, scrolling
+     toward the targeted seat, with a flat arrowhead and a pulsing ring
+     at the target point. Driven by GP3D.setAim(seatIndex | null) from
+     visual3d.js; seat indices match the setSeats order. */
+  var chevTex = (function () {
+    var c = document.createElement('canvas'); c.width = 64; c.height = 32;
+    var x = c.getContext('2d');
+    x.clearRect(0, 0, 64, 32);
+    x.strokeStyle = 'rgba(110,58,8,0.9)'; x.lineWidth = 13; x.lineCap = 'round'; x.lineJoin = 'round';
+    x.beginPath(); x.moveTo(16, 4); x.lineTo(42, 16); x.lineTo(16, 28); x.stroke();
+    x.strokeStyle = 'rgba(255,222,140,1)'; x.lineWidth = 8;
+    x.beginPath(); x.moveTo(16, 4); x.lineTo(42, 16); x.lineTo(16, 28); x.stroke();
+    var t = new THREE.CanvasTexture(c);
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+    t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+    return t;
+  })();
+  var aimGroup = new THREE.Group(); aimGroup.visible = false; scene.add(aimGroup);
+  function buildAim(idx) {
+    while (aimGroup.children.length) aimGroup.remove(aimGroup.children.pop());
+    var a = (seatAnglesCur[idx] || 0) * Math.PI / 180;
+    var y = TABLE.topY + 0.032;
+    var p0 = new THREE.Vector3(TABLE.x, y, TABLE.z + 1.02);
+    var p2 = new THREE.Vector3(TABLE.x + Math.sin(a) * 2.42, y, TABLE.z - Math.cos(a) * 1.38);
+    var p1 = new THREE.Vector3(p2.x * 0.22, y, TABLE.z + 0.18);
+    var N = 26, pos = [], uv = [], idxs = [], dist = 0, prev = null, i, t, q;
+    for (i = 0; i <= N; i++) {
+      t = i / N;
+      q = new THREE.Vector3(
+        (1 - t) * (1 - t) * p0.x + 2 * (1 - t) * t * p1.x + t * t * p2.x, y,
+        (1 - t) * (1 - t) * p0.z + 2 * (1 - t) * t * p1.z + t * t * p2.z);
+      if (prev) dist += q.distanceTo(prev);
+      prev = q;
+      var tx = 2 * (1 - t) * (p1.x - p0.x) + 2 * t * (p2.x - p1.x);
+      var tz = 2 * (1 - t) * (p1.z - p0.z) + 2 * t * (p2.z - p1.z);
+      var tl = Math.sqrt(tx * tx + tz * tz) || 1; tx /= tl; tz /= tl;
+      var wdt = 0.36 * (1 - t) + 0.22 * t;
+      pos.push(q.x - tz * wdt / 2, y, q.z + tx * wdt / 2, q.x + tz * wdt / 2, y, q.z - tx * wdt / 2);
+      uv.push(dist / 0.5, 0, dist / 0.5, 1);
+      if (i < N) { var b = i * 2; idxs.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idxs);
+    var rib = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      map: chevTex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -2
+    }));
+    rib.renderOrder = 5;
+    aimGroup.add(rib);
+    /* flat arrowhead on the table, pointing at the seat */
+    var tanEnd = new THREE.Vector3().subVectors(p2, p1).normalize();
+    var headGeo = new THREE.ConeGeometry(0.17, 0.46, 4);
+    headGeo.rotateX(Math.PI / 2);
+    var head = new THREE.Mesh(headGeo, new THREE.MeshBasicMaterial({ color: 0xffd98a }));
+    head.position.copy(p2).addScaledVector(tanEnd, 0.16);
+    head.position.y = y + 0.012;
+    head.rotation.y = Math.atan2(tanEnd.x, tanEnd.z);
+    head.name = 'aim-head';
+    aimGroup.add(head);
+    /* pulsing ring flat on the table at the target point */
+    var ringGeo = new THREE.RingGeometry(0.26, 0.35, 20);
+    ringGeo.rotateX(-Math.PI / 2);
+    var ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
+      color: 0xffd98a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false
+    }));
+    ring.position.copy(p2); ring.position.y = y + 0.006;
+    ring.name = 'aim-ring';
+    aimGroup.add(ring);
+    aimGroup.visible = true;
+  }
+  function setAim(idx) {
+    if (idx === null || idx === undefined || idx < 0 || idx >= seatAnglesCur.length) {
+      aimIdxCur = null; aimGroup.visible = false; return;
+    }
+    if (idx !== aimIdxCur) { aimIdxCur = idx; buildAim(idx); }
+    aimGroup.visible = true;
+  }
+
   /* ---------- loop ---------- */
   var clock = new THREE.Clock();
   var firstFrame = true;
+  var lastT = 0;
   function tick() {
     requestAnimationFrame(tick);
     var t = clock.getElapsedTime();
+    var dt = Math.min(0.05, t - lastT); lastT = t;
     camera.position.x = CAM_POS.x + Math.sin(t * 0.11) * 0.055;
     camera.position.y = CAM_POS.y + Math.sin(t * 0.073) * 0.03;
     camera.lookAt(CAM_TGT);
@@ -398,11 +488,26 @@
       f.g.position.y = Math.sin(t * 0.85 + f.phase) * 0.006;
       f.g.rotation.z = Math.sin(t * 0.5 + f.phase) * 0.004;
     }
+    if (aimGroup.visible) {
+      /* chevrons crawl toward the targeted seat */
+      chevTex.offset.x -= dt * 1.7;
+      var hd = aimGroup.getObjectByName('aim-head');
+      if (hd) { var hs2 = 1 + Math.sin(t * 7) * 0.13; hd.scale.set(hs2, 1, hs2); }
+      var rg = aimGroup.getObjectByName('aim-ring');
+      if (rg) {
+        var rp = (t % 0.9) / 0.9;
+        rg.scale.set(1 + rp * 0.5, 1, 1 + rp * 0.5);
+        rg.material.opacity = 0.85 * (1 - rp);
+      }
+    }
     renderer.render(scene, camera);
     if (firstFrame) { firstFrame = false; document.body.classList.add('has3d'); window.GP3DReady = true; }
   }
 
-  window.GP3D = { setSeats: setSeats };
+  window.GP3D = {
+    setSeats: setSeats, setAim: setAim,
+    aimState: function () { return { visible: aimGroup.visible, idx: aimIdxCur }; }
+  };
   setSeats(['#e4572e', '#2e86e4', '#3fae4a', '#d9a41c']);
   tick();
 })();

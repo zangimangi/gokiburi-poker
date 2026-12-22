@@ -157,6 +157,90 @@ body.texui #stamp-panel{background-image:var(--tex-paper);background-size:170px;
 @keyframes aimpulse{0%{opacity:.95}100%{opacity:.2}}
 #aim-svg .aim-dot{fill:#ff6a2a;stroke:#2e1408;stroke-width:2}
 .play-target-row[data-done]{background:#e7d5a9;box-shadow:0 0 0 2px #ff6a2a}
+/* ---- v1.2.5 ---- */
+/* card faces: the whole outer frame is ringed in the creature's own
+   colour (the name band stays), so the type reads from the frame too.
+   The colour travels on data-t (not an inline style) because several
+   render paths string-replace the class attribute and add their own
+   style attribute — a second style attribute would be dropped. */
+.cardface{border:calc(var(--u)*3) solid var(--cc,#60482b);box-shadow:inset 0 0 0 2px rgba(255,246,214,.40),inset 0 0 0 calc(var(--u)*4) rgba(32,19,7,.28),0 3px 6px rgba(0,0,0,.42)}
+.cardface[data-t="cockroach"]{--cc:#c05a1e}
+.cardface[data-t="rat"]{--cc:#9aa3ad}
+.cardface[data-t="bat"]{--cc:#7a4fd0}
+.cardface[data-t="fly"]{--cc:#58b368}
+.cardface[data-t="frog"]{--cc:#37c978}
+.cardface[data-t="spider"]{--cc:#a3adb8}
+.cardface[data-t="scorpion"]{--cc:#e08a1e}
+.cardface[data-t="stinkbug"]{--cc:#7ac74f}
+/* rules link: fixed to the top-right corner on every screen;
+   the others row keeps clear of it */
+.rules-corner{position:fixed;top:calc(var(--u)*8);right:calc(var(--u)*10);z-index:56}
+#others-row{padding-right:calc(var(--u)*88)}
+/* "add to home" sits apart from the title menu group */
+.title-install{margin-top:calc(var(--u)*9);text-align:center}
+.title-install .btn{min-width:calc(var(--u)*190)}
+/* stamp panel buttons: full tap size */
+#stamp-panel button{min-height:max(42px,calc(var(--u)*46));padding:calc(var(--u)*4) calc(var(--u)*9)}
+#stamp-bar .stamp-tab{padding-left:calc(var(--u)*12);padding-right:calc(var(--u)*12);font-size:max(13px,calc(var(--u)*14))}
+/* aim trail colours: lamplight gold on the table (was orange-red) */
+#aim-svg .aim-edge{stroke:rgba(24,12,2,.75)}
+#aim-svg .aim-line{stroke:#ffd98a}
+#aim-svg .aim-ring{stroke:#ffd98a}
+#aim-svg .aim-dot{fill:#ffd98a;stroke:#2e1c06}
+.play-target-row[data-done]{background:#e7d5a9;box-shadow:0 0 0 2px #ffd98a}
+
+/* ---- pocket watch timer ----
+   The turn timer is a pocket watch: brass body, cream face, one hand
+   (one revolution = the whole time limit) and a gold arc that drains.
+   Under 10 seconds it glows red, ticks the seconds inside the face
+   and rocks gently. Hidden entirely when the limit is "none". */
+#timer-watch{position:relative;width:calc(var(--u)*50);margin:calc(var(--u)*1) auto 0;flex:none}
+#timer-watch svg{width:100%;height:auto;display:block;filter:drop-shadow(0 4px 5px rgba(0,0,0,.55))}
+.watch-crown{fill:#8a6a2c;stroke:#3a2a0c;stroke-width:1.5}
+.watch-loop{fill:none;stroke:#a87f34;stroke-width:3.4}
+.watch-body{fill:url(#watch-metal);stroke:#2e1f06;stroke-width:2}
+.watch-face{fill:url(#watch-face-bg);stroke:#5e4517;stroke-width:1.4}
+#watch-arc{fill:none;stroke:#e8c877;stroke-width:2.6;stroke-linecap:round}
+#watch-ticks line{stroke:#4a3410;stroke-linecap:round}
+#watch-ticks .tick-major{stroke-width:2.4}
+#watch-ticks .tick-minor{stroke-width:1.2;opacity:.65}
+.watch-hand-main{stroke:#33240c;stroke-width:3.4;stroke-linecap:round}
+.watch-hand-tail{stroke:#33240c;stroke-width:2.4;stroke-linecap:round}
+.watch-pin{fill:#7c5a1e;stroke:#2e1f06;stroke-width:1.2}
+#watch-sec{position:absolute;left:0;right:0;top:65%;text-align:center;font-weight:900;font-size:max(13px,calc(var(--u)*15));color:#a4161a;text-shadow:0 1px 0 rgba(255,246,214,.75);pointer-events:none}
+#timer-watch.low #watch-arc{stroke:#ff5a3c}
+#timer-watch.low .watch-face{stroke:#a4161a;stroke-width:2}
+#timer-watch.low{animation:watch-urgent 1s ease-in-out infinite;transform-origin:50% 12%}
+@keyframes watch-urgent{0%,100%{transform:rotate(0deg)}25%{transform:rotate(1.7deg)}75%{transform:rotate(-1.7deg)}}
+
+/* ---- title sign: chained hanging board, emblem, deep-carved letters ---- */
+.title-sign{clip-path:none;position:relative;display:flex;align-items:center;gap:calc(var(--u)*12);margin-top:calc(var(--u)*24);padding:calc(var(--u)*8) calc(var(--u)*28) calc(var(--u)*10);transform-origin:50% calc(var(--u)*-24);animation:title-sway 7s ease-in-out infinite}
+@keyframes title-sway{0%,100%{transform:rotate(-1.7deg)}50%{transform:rotate(-0.7deg)}}
+.title-sign::before,.title-sign::after{content:"";position:absolute;top:calc(var(--u)*-24);width:calc(var(--u)*8);height:calc(var(--u)*24);background:repeating-linear-gradient(180deg,#96762f 0 calc(var(--u)*4),#241603 calc(var(--u)*4) calc(var(--u)*5),#6e551f calc(var(--u)*5) calc(var(--u)*9),#241603 calc(var(--u)*9) calc(var(--u)*10));border-radius:calc(var(--u)*4)}
+.title-sign::before{left:11%}
+.title-sign::after{right:11%}
+#title-emblem{width:calc(var(--u)*50);flex:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.6))}
+#title-emblem svg{width:100%;height:auto;display:block}
+.title-sign h1{font-size:calc(var(--u)*34);letter-spacing:.06em;white-space:nowrap;background:linear-gradient(180deg,#fdf3c0 12%,#f0cd6e 42%,#a87c2c 58%,#e8c877 88%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 rgba(23,12,4,.9)) drop-shadow(0 6px 9px rgba(0,0,0,.55))}
+/* corner rivets on the title board (over the wood texture) */
+body.texui .title-sign{background-image:radial-gradient(circle,#e3c06a 0 2.5px,#54401a 3.5px,transparent 5.5px),radial-gradient(circle,#e3c06a 0 2.5px,#54401a 3.5px,transparent 5.5px),radial-gradient(circle,#e3c06a 0 2.5px,#54401a 3.5px,transparent 5.5px),radial-gradient(circle,#e3c06a 0 2.5px,#54401a 3.5px,transparent 5.5px),linear-gradient(rgba(24,12,2,.42),rgba(24,12,2,.42)),var(--tex-wood);background-size:26px 26px,26px 26px,26px 26px,26px 26px,auto,170px;background-position:0 0,100% 0,0 100%,100% 100%,0 0,0 0;background-repeat:no-repeat,no-repeat,no-repeat,no-repeat,repeat,repeat}
+
+/* ---- PS2-style UI, second pass ----
+   Chunkier stepped frames, vertical light gradients (bright top edge,
+   dark base), double-frame window panels with an inner hairline, and
+   corner rivets on the big windows — closer to PS2-era game menus. */
+.btn{border:2px solid #170c02;box-shadow:inset 0 2px 0 rgba(255,240,200,.50),inset 0 -3px 0 rgba(15,6,0,.50),inset 2px 0 0 rgba(255,240,200,.16),inset -2px 0 0 rgba(15,6,0,.28),0 3px 0 #120802,0 6px 10px rgba(0,0,0,.5)}
+.btn:hover{filter:brightness(1.1)}
+.btn:active{transform:translateY(2px);box-shadow:inset 0 2px 0 rgba(255,240,200,.35),inset 0 -2px 0 rgba(15,6,0,.5),0 1px 0 #120802,0 3px 5px rgba(0,0,0,.5)}
+body.texui .btn{background-image:linear-gradient(180deg,rgba(255,232,170,.30),rgba(60,32,8,.16) 55%,rgba(20,10,2,.32)),var(--tex-wood)}
+body.texui .btn.primary{background-image:linear-gradient(180deg,rgba(255,214,130,.40),rgba(46,22,2,.28) 58%,rgba(16,7,0,.42)),var(--tex-wood)}
+body.texui .btn.selected{background-image:linear-gradient(180deg,rgba(255,226,150,.45),rgba(120,70,10,.25) 60%,rgba(40,20,0,.3)),var(--tex-wood)}
+.btn.selected{border-color:#e8c877;box-shadow:inset 0 2px 0 rgba(255,244,200,.6),inset 0 -3px 0 rgba(60,35,0,.5),0 0 0 2px rgba(232,200,119,.55),0 3px 0 #120802,0 6px 10px rgba(0,0,0,.5)}
+.paper-panel,.title-form,.room-players li,#my-front,.hand-group,.overlay-box,.install-box,.popup-box,.rules-body{border:2px solid #2a1a0c;box-shadow:inset 0 0 0 2px rgba(42,26,12,.85),inset 0 0 0 4px rgba(255,246,214,.38),inset 0 0 0 6px rgba(42,26,12,.5),inset 0 10px 18px rgba(255,250,225,.14),0 5px 12px rgba(0,0,0,.55)}
+.signboard{border-color:#120802;box-shadow:inset 0 2px 0 rgba(255,220,150,.35),inset 0 -4px 0 rgba(0,0,0,.5),inset 3px 0 0 rgba(255,220,150,.14),inset -3px 0 0 rgba(0,0,0,.35),0 7px 0 #0d0602,0 12px 16px rgba(0,0,0,.6);text-shadow:2px 3px 0 #170c04,0 5px 8px rgba(0,0,0,.45)}
+/* corner rivets on the big windows */
+body.texui .popup-box,body.texui .overlay-box,body.texui .install-box,body.texui .title-form{background-image:radial-gradient(circle,#8a6a34 0 2px,#3a2810 3px,transparent 5px),radial-gradient(circle,#8a6a34 0 2px,#3a2810 3px,transparent 5px),radial-gradient(circle,#8a6a34 0 2px,#3a2810 3px,transparent 5px),radial-gradient(circle,#8a6a34 0 2px,#3a2810 3px,transparent 5px),var(--tex-paper);background-size:22px 22px,22px 22px,22px 22px,22px 22px,170px;background-position:0 0,100% 0,0 100%,100% 100%,0 0;background-repeat:no-repeat,no-repeat,no-repeat,no-repeat,repeat}
+
 /* seat name labels + touch zones over the 3D figures */
 #seat-layer{position:absolute;inset:0;z-index:3;pointer-events:none}
 .seat-zone{position:absolute;transform:translate(-50%,-50%);width:calc(var(--u)*128);height:calc(var(--u)*128);display:flex;align-items:flex-start;justify-content:center;pointer-events:auto;cursor:pointer}

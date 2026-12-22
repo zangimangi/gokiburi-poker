@@ -13,10 +13,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=1.2.4">
-<link rel="stylesheet" href="visual3d.css?v=1.2.4">
+<link rel="stylesheet" href="style.css?v=1.2.5">
+<link rel="stylesheet" href="visual3d.css?v=1.2.5">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="game-logic.js?v=1.2.4"></script>
+<script src="game-logic.js?v=1.2.5"></script>
 </head>
 <body>
 
@@ -28,12 +28,13 @@
 </div>
 <div id="dev-badge" class="hidden">開発者モード</div>
 <div id="update-banner" class="hidden"><span id="update-text"></span><button id="btn-update-reload" class="btn small">再読み込み</button></div>
+<button id="btn-rules-global" class="btn small rules-corner">ルール</button>
 
 <!-- タイトル -->
 <section id="screen-title" class="screen active">
   <div class="title-wrap">
-    <div class="signboard title-sign"><h1>ゴキブリポーカー</h1></div>
-    <p class="version">v1.2.4</p>
+    <div class="signboard title-sign"><div id="title-emblem" aria-hidden="true"></div><h1>ゴキブリポーカー</h1></div>
+    <p class="version">v1.2.5</p>
     <div class="title-form">
       <label>名前 <input id="input-name" type="text" maxlength="10" placeholder="名前"></label>
       <div class="title-actions">
@@ -45,12 +46,13 @@
       </div>
       <p id="title-msg" class="msg"></p>
       <div class="title-sub">
-        <button id="btn-install" class="btn small">ホームに追加</button>
-        <button id="btn-rules-title" class="btn small">ルール</button>
         <button id="btn-devmode" class="btn small">開発者モード</button>
         <label class="chk"><input type="checkbox" id="chk-se" checked> 効果音</label>
         <label class="chk"><input type="checkbox" id="chk-bgm" checked> BGM</label>
       </div>
+    </div>
+    <div class="title-install">
+      <button id="btn-install" class="btn small">ホームに追加</button>
     </div>
   </div>
 </section>
@@ -81,7 +83,6 @@
     </div>
     <div class="room-actions">
       <button id="btn-start" class="btn primary" disabled>開始する</button>
-      <button id="btn-rules-room" class="btn small">ルール</button>
       <button id="btn-leave-room" class="btn small">退出</button>
     </div>
   </div>
@@ -95,7 +96,35 @@
     <div id="flow-card"></div>
     <div id="timer-text"></div>
   </div>
-  <div id="timer-bar" class="hidden"><div id="timer-bar-fill"></div></div>
+  <div id="timer-watch" class="hidden" aria-hidden="true">
+    <svg viewBox="0 0 100 126">
+      <defs>
+        <linearGradient id="watch-metal" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#e8c877"/>
+          <stop offset=".45" stop-color="#a87f34"/>
+          <stop offset=".55" stop-color="#7c5a1e"/>
+          <stop offset="1" stop-color="#c49b45"/>
+        </linearGradient>
+        <radialGradient id="watch-face-bg" cx=".38" cy=".32" r=".9">
+          <stop offset="0" stop-color="#f4ead0"/>
+          <stop offset=".75" stop-color="#e3d3a5"/>
+          <stop offset="1" stop-color="#cbb37e"/>
+        </radialGradient>
+      </defs>
+      <rect class="watch-crown" x="42" y="10" width="16" height="9" rx="2"/>
+      <circle class="watch-loop" cx="50" cy="7" r="6.5"/>
+      <circle class="watch-body" cx="50" cy="68" r="43"/>
+      <circle class="watch-face" cx="50" cy="68" r="35.5"/>
+      <circle id="watch-arc" cx="50" cy="68" r="39.5" transform="rotate(-90 50 68)"/>
+      <g id="watch-ticks"></g>
+      <g id="watch-hand">
+        <line class="watch-hand-tail" x1="50" y1="68" x2="50" y2="79"/>
+        <line class="watch-hand-main" x1="50" y1="68" x2="50" y2="41"/>
+      </g>
+      <circle class="watch-pin" cx="50" cy="68" r="4"/>
+    </svg>
+    <div id="watch-sec"></div>
+  </div>
   <div id="bottom-row">
     <div id="my-front"></div>
     <div id="my-hand"></div>
@@ -108,7 +137,6 @@
   <div id="judge-popup" class="popup-overlay judge-overlay hidden"><div class="popup-box paper-panel"><p id="judge-popup-title"></p><div id="judge-popup-body"></div><button id="judge-popup-close" class="btn">閉じる</button></div></div>
   <div id="table-card" class="hidden"></div>
   <div id="leave-popup" class="popup-overlay hidden"><div class="popup-box paper-panel"><p id="leave-popup-title">対局を退室しますか？</p><div class="overlay-actions"><button id="btn-leave-confirm" class="btn primary">退室する</button><button id="btn-leave-cancel" class="btn">やめる</button></div></div></div>
-  <button id="btn-rules-game" class="btn small rules-float">ルール</button>
   <button id="btn-open-judge" class="btn primary judge-float hidden">判定する</button>
   <div id="wait-overlay" class="overlay hidden">
     <div class="overlay-box paper-panel">
@@ -173,9 +201,9 @@
   </div>
 </div>
 
-<script src="app.js?v=1.2.4"></script>
-<script src="vendor/three.min.js?v=1.2.4"></script>
-<script src="scene3d.js?v=1.2.4"></script>
-<script src="visual3d.js?v=1.2.4"></script>
+<script src="app.js?v=1.2.5"></script>
+<script src="vendor/three.min.js?v=1.2.5"></script>
+<script src="scene3d.js?v=1.2.5"></script>
+<script src="visual3d.js?v=1.2.5"></script>
 </body>
 </html>
