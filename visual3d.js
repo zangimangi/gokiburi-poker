@@ -1,4 +1,4 @@
-/* ゴキブリポーカー v1.3.6 — DOM integration for the 3D scene:
+/* ゴキブリポーカー v1.4.0 — DOM integration for the 3D scene:
    - syncs 3D seat count / player colors with the game view
    - renders the declaration as a speech bubble from the declarer's seat
      (the central sign overlay itself is hidden by visual-sample4.css)
@@ -14,14 +14,21 @@
   function getColors() { try { return (typeof PLAYER_COLORS !== 'undefined') ? PLAYER_COLORS : []; } catch (e) { return []; } }
 
   /* ---------- PS2-style UI textures ----------
-     Low-res canvas textures with flat-shaded triangular facets and
-     posterized shades, exposed as CSS variables. visual3d.css applies
-     them under body.texui; without them the style.css textures remain. */
+     v1.4.0: the textures are generated in the background scene's own
+     language (scene3d.js): its wood canvases are 128px with
+     NearestFilter at a 512x236 internal resolution, so one texel
+     reads as a ~4px block on screen, and its Lambert facets land in
+     hard shade bands. The UI canvases are therefore 64px, every
+     colour is quantized to a stepped palette (channels snapped to
+     multiples of 13, like the scene's banded lighting), and the CSS
+     displays them pixelated at 192-256px so one UI texel is a
+     ~3-4px block — never smoother than the background. */
   try {
     function shadeOf(hex, amt) {
       var n = parseInt(hex.slice(1), 16);
       function cl(v) { return Math.max(0, Math.min(255, v)); }
-      var r = cl((n >> 16) + amt), g = cl(((n >> 8) & 255) + amt), b = cl((n & 255) + amt);
+      function q(v) { return Math.round(cl(v) / 13) * 13; } /* palette quantization */
+      var r = q((n >> 16) + amt), g = q(((n >> 8) & 255) + amt), b = q((n & 255) + amt);
       return 'rgb(' + r + ',' + g + ',' + b + ')';
     }
     function facetTex(size, cells, base, vary, planks) {
@@ -61,12 +68,17 @@
         x.fillStyle = 'rgba(20,10,3,0.20)';
         for (i = 0; i < o.pores; i++) x.fillRect(rnd(0, size), rnd(0, size), 1, 1);
       }
-      for (i = 0; i < (o.stains || 0); i++) { /* dark blotches + a few worn pale spots */
+      for (i = 0; i < (o.stains || 0); i++) { /* v1.4.0: stains are clusters
+         of hard texel blocks on a 2px grid — the scene's own grime is
+         1.5px speckle blocks (drawWood), never soft ellipses */
         var pale = Math.random() < 0.3;
-        x.beginPath();
-        x.ellipse(rnd(0, size), rnd(0, size), rnd(4, size * 0.20), rnd(3, size * 0.13), rnd(0, 3.2), 0, 6.3);
-        x.fillStyle = pale ? 'rgba(255,240,200,0.05)' : 'rgba(24,12,3,' + rnd(0.04, 0.13).toFixed(3) + ')';
-        x.fill();
+        var bx = Math.floor(rnd(0, size - 10) / 2) * 2, by = Math.floor(rnd(0, size - 8) / 2) * 2;
+        x.fillStyle = pale ? 'rgba(255,240,200,0.06)' : 'rgba(24,12,3,' + rnd(0.05, 0.14).toFixed(3) + ')';
+        var nBlk = 3 + Math.floor(rnd(0, 4));
+        for (j = 0; j < nBlk; j++) {
+          x.fillRect(bx + Math.floor(rnd(-4, 7) / 2) * 2, by + Math.floor(rnd(-3, 5) / 2) * 2,
+            [2, 4, 6][Math.floor(rnd(0, 3))], [2, 4][Math.floor(rnd(0, 2))]);
+        }
       }
       if (o.knots) for (i = 0; i < 3; i++) { /* wood knots: dark rings */
         var kx = rnd(size * .15, size * .85), ky = rnd(size * .15, size * .85);
@@ -93,13 +105,17 @@
       return 'url("' + c.toDataURL('image/png') + '")';
     }
     var rootStyle = document.documentElement.style;
-    /* v1.3.5: facet contrast and grime raised across every material
-       (the v1.3.0 values read as nearly flat fills at game size) */
-    rootStyle.setProperty('--tex-paper', grime(facetTex(128, 5, '#cfb57f', 22, false), { stains: 34, scratches: 16, creases: 4 }));
-    rootStyle.setProperty('--tex-wood', grime(facetTex(128, 5, '#6e451f', 20, true), { stains: 22, scratches: 30, knots: true }));
-    rootStyle.setProperty('--tex-wood-dark', grime(facetTex(128, 5, '#452812', 18, true), { stains: 20, scratches: 24, knots: true }));
-    rootStyle.setProperty('--tex-leather', grime(facetTex(128, 6, '#59371c', 17, false), { stains: 22, scratches: 18, creases: 3, pores: 520 }));
-    rootStyle.setProperty('--tex-dark', grime(facetTex(128, 5, '#2e1d12', 14, false), { stains: 14, scratches: 12 }));
+    /* v1.4.0: 64px canvases with fewer, larger facets (4 cells), so
+       at the CSS display sizes (128-256px) each facet and texel
+       reads at the background scene's coarseness. Base colours sit
+       next to scene materials: wood #6e451f ~ table wood #5d3d20 /
+       beams #6a5138, dark wood #452812 ~ dark wood #5f4630 darkened,
+       paper #cfb57f ~ fan paper #a8905e lightened for readability */
+    rootStyle.setProperty('--tex-paper', grime(facetTex(64, 4, '#cfb57f', 26, false), { stains: 22, scratches: 12, creases: 3 }));
+    rootStyle.setProperty('--tex-wood', grime(facetTex(64, 4, '#6e451f', 24, true), { stains: 14, scratches: 22, knots: true }));
+    rootStyle.setProperty('--tex-wood-dark', grime(facetTex(64, 4, '#452812', 22, true), { stains: 13, scratches: 18, knots: true }));
+    rootStyle.setProperty('--tex-leather', grime(facetTex(64, 5, '#59371c', 20, false), { stains: 14, scratches: 13, creases: 2, pores: 260 }));
+    rootStyle.setProperty('--tex-dark', grime(facetTex(64, 4, '#2e1d12', 17, false), { stains: 9, scratches: 9 }));
     document.body.classList.add('texui');
   } catch (e) { /* keep style.css textures */ }
 
@@ -410,15 +426,49 @@
       '<path class="aim-line" d="' + d + '" marker-end="url(#aim-head)"/>' +
       '<circle class="aim-dot" cx="' + sx + '" cy="' + sy + '" r="5"/>';
   }
+  /* ---------- figure highlight management (v1.4.0) ----------
+     One highlight channel in the 3D scene, owned by whichever UI is
+     currently pointing at a player: 'aim' (target-selection rows),
+     'seat' (hovering a seat zone) or 'front' (a front popup is open
+     for that player). Owners only clear their own highlight, so the
+     front popup's light is not killed by an aim-off, and vice versa. */
+  var hlOwner = null;
+  function hlSet(id, owner) {
+    if (!window.GP3D || !window.GP3D.setHighlight) return;
+    var idx = aimIndexOf(id);
+    if (idx < 0) return;
+    hlOwner = owner;
+    window.GP3D.setHighlight(idx);
+  }
+  function hlClear(owner) {
+    if (hlOwner !== owner) return;
+    hlOwner = null;
+    if (window.GP3D && window.GP3D.setHighlight) window.GP3D.setHighlight(null);
+  }
+  function aimIndexOf(id) {
+    var v = getView();
+    if (!v || !v.players) return -1;
+    return othersOf(v).findIndex(function (p) { return p.id === id; });
+  }
+  window.__frontHighlight = function (id) {
+    if (id) hlSet(id, 'front'); else hlClear('front');
+  };
+
   window.__aimAt = function (id) {
     aimTargetId = id;
     var idx = aimIndex();
     if (window.GP3D && idx >= 0) window.GP3D.setAim(idx);
+    hlSet(id, 'aim');
+    var pp = $('play-popup');
+    if (pp) pp.classList.add('aiming');
     drawAim();
   };
   window.__aimOff = function () {
     aimTargetId = null;
     if (window.GP3D) window.GP3D.setAim(null);
+    hlClear('aim');
+    var pp = $('play-popup');
+    if (pp) pp.classList.remove('aiming');
     if (aimSvg.innerHTML) aimSvg.innerHTML = '';
   };
   setInterval(drawAim, 350);
@@ -469,6 +519,11 @@
       /* v1.3.0: opponent status (hand count / front) is shown only in
          the front popup opened from this zone — no counts sub-line
          under the name label any more */
+      /* v1.4.0: hovering / touching a seat lights that figure in the
+         scene while you look at their front (the front popup itself
+         keeps the light via the 'front' owner — see openFront) */
+      zone.addEventListener('pointerenter', function () { hlSet(p.id, 'seat'); });
+      zone.addEventListener('pointerleave', function () { hlClear('seat'); });
       zone.addEventListener('pointerdown', function () {
         var vv = getView();
         if (!vv || !vv.players) return;

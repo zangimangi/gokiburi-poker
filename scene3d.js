@@ -390,6 +390,11 @@
       seatGroup.add(fig);
       figures.push({ g: fig, phase: i * 1.7 });
     }
+    /* a rebuilt seat set must not lose a live highlight (v1.4.0) */
+    if (highlightIdx != null) {
+      if (highlightIdx >= figures.length) highlightIdx = null;
+      applyHighlight();
+    }
   }
 
   /* ---------- target-selection trail crawling on the table ----------
@@ -526,6 +531,62 @@
   function clearTrails() {
     while (trailGroup.children.length) trailGroup.remove(trailGroup.children.pop());
     trailCur = null; trailPast = [];
+  }
+  /* ---------- figure highlight (v1.4.0) ----------
+     While a player is being aimed at (target-selection rows) or
+     looked at (front popup / seat hover), that player's figure is
+     lit in the scene's own language: the figure's Lambert facets get
+     a lamp-amber emissive (0xffb45e, the lamp light colour) that
+     pulses gently, and a hard flat ring in the scene accent orange
+     (0xff7a30, the aim colour) lies on the floor around the chair.
+     No new colours, no smooth glow sprites. Driven by
+     GP3D.setHighlight(seatIndex | null) from visual3d.js. */
+  var highlightIdx = null;
+  var hlRing = (function () {
+    var geo = new THREE.RingGeometry(0.52, 0.66, 18);
+    geo.rotateX(-Math.PI / 2);
+    var m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color: 0xff7a30, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false
+    }));
+    m.visible = false; m.renderOrder = 3;
+    scene.add(m);
+    return m;
+  })();
+  function hlMats(fig) {
+    var out = [];
+    fig.g.traverse(function (o) {
+      if (o.isMesh && o.material && o.material.emissive && o.material !== darkWoodMat) out.push(o.material);
+    });
+    return out;
+  }
+  function applyHighlight() {
+    if (highlightIdx === null || !figures[highlightIdx]) { hlRing.visible = false; return; }
+    var fig = figures[highlightIdx];
+    hlMats(fig).forEach(function (mat) {
+      if (!mat.userData._hl) mat.userData._hl = { e: mat.emissive.getHex(), i: mat.emissiveIntensity };
+      mat.emissive.setHex(0xffb45e);
+      mat.emissiveIntensity = 0.34;
+    });
+    hlRing.position.set(fig.g.position.x, 0.03, fig.g.position.z);
+    hlRing.visible = true;
+  }
+  function clearHighlightMats() {
+    figures.forEach(function (fig) {
+      hlMats(fig).forEach(function (mat) {
+        if (mat.userData._hl) {
+          mat.emissive.setHex(mat.userData._hl.e);
+          mat.emissiveIntensity = mat.userData._hl.i;
+          delete mat.userData._hl;
+        }
+      });
+    });
+  }
+  function setHighlight(idx) {
+    if (idx === null || idx === undefined || idx < 0 || idx >= figures.length) idx = null;
+    if (idx === highlightIdx) { applyHighlight(); return; }
+    clearHighlightMats();
+    highlightIdx = idx;
+    applyHighlight();
   }
 
   /* ---------- ambient creatures (v1.2.7, item 3) ----------
@@ -701,6 +762,12 @@
       f.g.position.y = Math.sin(t * 0.85 + f.phase) * 0.006;
       f.g.rotation.z = Math.sin(t * 0.5 + f.phase) * 0.004;
     }
+    if (highlightIdx !== null && figures[highlightIdx]) {
+      var hp = 0.30 + Math.sin(t * 6) * 0.11;
+      hlMats(figures[highlightIdx]).forEach(function (mat) { if (mat.userData._hl) mat.emissiveIntensity = hp; });
+      hlRing.material.opacity = 0.62 + Math.sin(t * 6) * 0.26;
+      var hs = 1 + Math.sin(t * 6) * 0.05; hlRing.scale.set(hs, 1, hs);
+    }
     if (trailCur) {
       /* the newest pass trail crawls toward its receiver */
       trailCur.userData.tex.offset.x -= dt * 1.7;
@@ -734,6 +801,8 @@
 
   window.GP3D = {
     setSeats: setSeats, setAim: setAim,
+    setHighlight: setHighlight,
+    highlightState: function () { return { idx: highlightIdx, ring: hlRing.visible }; },
     setTrail: setTrail, clearTrails: clearTrails,
     headPoints: function () { return headPts; },
     trailState: function () { return { active: !!trailCur, past: trailPast.length }; },

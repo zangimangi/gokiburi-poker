@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.3.6 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.3.6';
+/* ゴキブリポーカー v1.4.0 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.4.0';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -834,7 +834,7 @@ function renderGame() {
   /* 制限時間切れ等で自分の番が終わっていたら、開いたままの出す/回すポップアップを
      閉じてから自動解決の表示に進む（裏で進行してモーダルだけ残る状態をなくす） */
   if (!$('play-popup').classList.contains('hidden') && !mine) {
-    $('play-popup').classList.add('hidden'); passStep = null; resetSel();
+    $('play-popup').classList.add('hidden'); $('play-popup').classList.remove('target-mode', 'aiming'); passStep = null; resetSel();
   }
   /* 判定ポップアップ: 自分の判定ターンが始まったら自動で開き、
      ターンが終わったら閉じる。途中で閉じても同じターンでは自動で開き直さない */
@@ -849,7 +849,8 @@ function renderGame() {
   renderGame._currentKey = activeKey;
   /* 上段の相手チップ列は v1.3.0 で廃止。相手のステータス（手札枚数・場の
      内訳）は、人影／名前ラベルのタップで開く相手の場ポップアップでのみ
-     見せる。ターン表示は席名ラベルの強調が担う（ターンバナーは v1.3.2 で廃止） */
+     見せる。ターン表示は席名ラベルの強調と、v1.4.0 で復活した行動
+     バナーの手番表示（下の流れ表示の分岐）が担う */
   /* 中段: 流れ（文言のみ。今のカード自体は背景テーブルの上に伏せて
      置かれる表示に一本化したため、流れ欄にカードは置かない（v1.3.4） */
   const flow = $('flow-text');
@@ -864,23 +865,35 @@ function renderGame() {
     flow.textContent = (noticed ? noticed.name : '') + ' は出す番ですが、手札が1枚もありません';
   } else if (v.gamePhase === 'reveal' && v.lastReveal) {
     const placed = v.players.find(p => p.id === v.lastReveal.placedTo);
-    flow.innerHTML = '正体は <span class="decl"></span> でした。' + (placed ? placed.name : '') + ' が引き取りました';
+    flow.innerHTML = '正体は <span class="decl"></span> でした。' + (placed ? placed.name : '') + ' が引き取りました' +
+      ' <span class="turn-note"></span>';
     flow.querySelector('.decl').textContent = L.TYPE_NAMES[v.lastReveal.card];
-    /* 公開カードは中央の拡大表示だけにする（流れ欄の小サムネイルは席と結び付かず浮いて見えるため置かない） */
+    /* v1.4.0: 公開中は結果表示を優先しつつ、次に誰の番かも併記する
+       （引き取った人が次の出し手）。公開カードは中央の拡大表示だけに
+       する（流れ欄の小サムネイルは席と結び付かず浮いて見えるため置かない） */
+    flow.querySelector('.turn-note').textContent = placed ? '― 次は ' + placed.name + ' の番です' : '';
   } else if (v.current) {
     const from = v.players.find(p => p.id === v.current.from);
     const to = v.players.find(p => p.id === v.current.to);
-    flow.innerHTML = '<b></b> → <b></b> へ <span class="decl"></span> と宣言';
+    flow.innerHTML = '<b></b> → <b></b> へ <span class="decl"></span> と宣言' +
+      (v.gamePhase === 'decide' ? ' <span class="turn-note"></span>' : '');
     const bs = flow.querySelectorAll('b');
     bs[0].textContent = from ? from.name : '?'; bs[1].textContent = to ? to.name : '?';
     flow.querySelector('.decl').textContent = '「' + L.TYPE_NAMES[v.current.declared] + '」';
+    /* v1.4.0: 判定フェーズは宣言表示を優先し、判定する人（受け手）を
+       併記する。バナーから「今誰の番か」が常に分かるようにするため */
+    if (v.gamePhase === 'decide') {
+      flow.querySelector('.turn-note').textContent = to ? '― ' + to.name + ' の判定です' : '';
+    }
   } else if (v.gamePhase === 'play') {
-    /* ターン告知（「〜がカードを出す番です」）は出さない（v1.3.3）。
-       v1.3.2 でターンバナーを撤去したが、流れ表示側にも告知文言が
-       残っていたため、play フェーズの流れ表示は空にする。宣言・結果の
-       流れ表示（宣言／公開結果／手札なしの経緯）は情報として残す。
-       誰の番かは席名ラベルの強調（.seat-name.turn）で示す */
-    flow.textContent = '';
+    /* v1.4.0（ユーザー指示）: 行動バナーに「誰の番か」を表示する。
+       これは v1.3.2 (1) のターンバナー廃止と v1.3.3 (4) の「流れ表示の
+       ターン告知は出さない」を置き換える（最新のユーザー指示が優先）。
+       出すフェーズは出し手の番であることを示し、宣言・結果の表示中は
+       そちらを優先して手番を併記する（上の分岐）。席名ラベルの強調
+       （.seat-name.turn）も従来どおり維持する */
+    const starter = v.players.find(p => p.id === v.starterId);
+    flow.textContent = starter ? starter.name + ' の番です（カードを出す）' : '';
   } else flow.textContent = '';
   }
   if (activeKey && activeKey !== renderGame._slideKey) { playSe('pass'); }
@@ -1019,6 +1032,9 @@ function openFront(player) {
     : '<div>まだありません</div>';
   const hand=document.createElement('div');hand.className='front-hand-count';hand.textContent='手札 '+player.handCount+'枚';body.appendChild(hand);
   popupGuard = Date.now(); $('front-popup').classList.remove('hidden');
+  /* v1.4.0: 場を見ている間、そのプレイヤーの人影を背景シーンで
+     ハイライトする（自分の場では対象がいないので消灯する） */
+  if (window.__frontHighlight) window.__frontHighlight(view && player.id !== view.myId ? player.id : null);
 }
 
 /* ---------- ターン履歴（公開済みイベントのみ） ----------
@@ -1108,6 +1124,7 @@ function syncTableCard() {
 setInterval(syncTableCard, 250);
 
 function openPlayDeclare(cardType) {
+  $('play-popup').classList.remove('target-mode', 'aiming');
   playStep = { card: cardType, declared: cardType };
   $('play-popup-title').textContent = '「' + L.TYPE_NAMES[cardType] + '」を何と宣言しますか';
   const body = $('play-popup-body');
@@ -1129,6 +1146,8 @@ function buildTargetRow(p, onPick) {
      行に触れた／合わせた時点で矢印を出し、確定タップでは矢印を
      見せてから少し遅れて送信する（連鎖表示の矢印とは別表現） */
   row.addEventListener('pointerenter', () => { if (window.__aimAt) window.__aimAt(p.id); });
+  /* 行から離れたら矢印と人影ハイライトを消す（確定操作中は維持する） */
+  row.addEventListener('pointerleave', () => { if (!row.dataset.done && window.__aimOff) window.__aimOff(); });
   row.addEventListener('pointerdown', () => {
     if (row.dataset.done) return;
     row.dataset.done = '1';
@@ -1138,11 +1157,14 @@ function buildTargetRow(p, onPick) {
   return row;
 }
 function openPlayTarget() {
+  /* v1.4.0 A案: 相手選択中はポップアップを上部ドック＋半透明にして
+     テーブル中央と矢印を開ける（target-mode は対象選択の間だけ） */
+  $('play-popup').classList.add('target-mode');
   $('play-popup-title').textContent = '誰に渡しますか'; const body = $('play-popup-body'); body.innerHTML = '';
   view.players.filter(p => p.id !== view.myId).forEach(p => {
     body.appendChild(buildTargetRow(p, picked => {
       sendAction({ t: 'play', card: playStep.card, to: picked.id, declared: playStep.declared });
-      playSe('pass'); $('play-popup').classList.add('hidden'); resetSel();
+      playSe('pass'); $('play-popup').classList.add('hidden'); $('play-popup').classList.remove('target-mode', 'aiming'); resetSel();
     }));
   });
 }
@@ -1189,6 +1211,9 @@ function openPassPopup() {
 function renderPassPopup() {
   if (!passStep) return;
   const body = $('play-popup-body');
+  /* A案のドック＋半透明は対象選択ステージの間だけ（v1.4.0） */
+  $('play-popup').classList.toggle('target-mode', passStep.stage === 'target');
+  if (passStep.stage !== 'target') $('play-popup').classList.remove('aiming');
   if (passStep.stage === 'peek') {
     $('play-popup-title').textContent = 'カードを回します';
     body.innerHTML = '<div class="pass-peek-btns"><button id="pass-see" class="btn">中を見る</button><button id="pass-blind" class="btn">見ずに回す</button></div>';
@@ -1234,7 +1259,7 @@ function renderPassPopup() {
       body.appendChild(buildTargetRow(p, picked => {
         sendAction({ t: 'pass', to: picked.id, declared: passStep.declared });
         playSe('pass');
-        $('play-popup').classList.add('hidden');
+        $('play-popup').classList.add('hidden'); $('play-popup').classList.remove('target-mode', 'aiming');
         passStep = null; resetSel();
       }));
     });
@@ -1382,10 +1407,10 @@ document.addEventListener('DOMContentLoaded', () => {
   checkLatestVersion();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkLatestVersion(); });
   $('btn-update-reload').addEventListener('click', () => location.reload());
-  $('front-popup-close').addEventListener('click', () => $('front-popup').classList.add('hidden'));
-  $('front-popup').addEventListener('click', e => { if (e.target === $('front-popup') && Date.now() - popupGuard > 400) $('front-popup').classList.add('hidden'); });
-  $('play-popup-close').addEventListener('click', () => { $('play-popup').classList.add('hidden'); passStep = null; resetSel(); if (window.__aimOff) window.__aimOff(); if (isMyDecideTurn()) judgeOpen = true; renderGame(); });
-  $('play-popup').addEventListener('click', e => { if (e.target === $('play-popup') && Date.now() - popupGuard > 400) { $('play-popup').classList.add('hidden'); passStep = null; resetSel(); if (window.__aimOff) window.__aimOff(); if (isMyDecideTurn()) judgeOpen = true; renderGame(); } });
+  $('front-popup-close').addEventListener('click', () => { $('front-popup').classList.add('hidden'); if (window.__frontHighlight) window.__frontHighlight(null); });
+  $('front-popup').addEventListener('click', e => { if (e.target === $('front-popup') && Date.now() - popupGuard > 400) { $('front-popup').classList.add('hidden'); if (window.__frontHighlight) window.__frontHighlight(null); } });
+  $('play-popup-close').addEventListener('click', () => { $('play-popup').classList.add('hidden'); $('play-popup').classList.remove('target-mode', 'aiming'); passStep = null; resetSel(); if (window.__aimOff) window.__aimOff(); if (isMyDecideTurn()) judgeOpen = true; renderGame(); });
+  $('play-popup').addEventListener('click', e => { if (e.target === $('play-popup') && Date.now() - popupGuard > 400) { $('play-popup').classList.add('hidden'); $('play-popup').classList.remove('target-mode', 'aiming'); passStep = null; resetSel(); if (window.__aimOff) window.__aimOff(); if (isMyDecideTurn()) judgeOpen = true; renderGame(); } });
   /* 判定ポップアップは自由に閉じられる（判定はフローティングボタンから開き直す） */
   $('judge-popup-close').addEventListener('click', () => { judgeOpen = false; $('judge-popup').classList.add('hidden'); renderGame(); });
   $('btn-open-judge').addEventListener('pointerdown', () => { judgeOpen = true; renderJudgePopup(); renderGame(); });

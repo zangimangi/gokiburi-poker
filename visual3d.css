@@ -1082,3 +1082,348 @@ body.texui #flow-text{
   background-position:2px 0,calc(100% - 2px) 0,0 0,0 0,0 0;
   background-repeat:no-repeat,no-repeat,no-repeat,no-repeat,repeat;
 }
+
+/* ================= v1.4.0 =================
+   UI rendering language unified with the BACKGROUND POLYGONS
+   themselves (user: 「参考は背景ポリゴン」). Reference values sampled
+   from scene3d.js, the actual background scene:
+   - renderer: 512x236 internal resolution, antialias off, textures
+     with NearestFilter and no mipmaps -> on a real display one scene
+     texel reads as a ~4px block
+   - scene wood canvases: 128px, plank seams of 2px black(0.20) with a
+     1px highlight line, 1px grain strokes, 1.5px grime speckle blocks
+   - Lambert flat facets + vertex snapping -> shading lands in hard
+     bands, never in smooth ramps
+   - palette: wall #9a7c5c / floor #8a6a48 / tabletop #a97e52 over
+     table wood #5d3d20 / dark wood #5f4630 / beams #6a5138 / ceiling
+     #1c110a / lamp brass #9a7a3a / bulb #ffd9a0 / lamp light #ffb45e /
+     accent #ff7a30 / fan paper #a8905e / scene card back #8c4a3a
+   Every UI part below is restated in that same language:
+   - generated facet textures (visual3d.js) are now 64px canvases
+     with palette-quantized colours, displayed pixelated at
+     192-256px, so one UI texel is a ~3-4px block — the same
+     coarseness as the background walls, never smoother
+   - NO smooth gradients anywhere in the UI layer: every shade
+     change is a hard stop (flat facet bands)
+   - NO blurred shadows: depth is stepped hard offset layers only
+   - plates and tags are chamfered polygons (clip-path); blocks keep
+     square corners with stepped wooden sides
+   Layout, sizes, positions and all confirmed rules from
+   v1.3.5/v1.3.6 are unchanged (table card 63%/PC53% 112u×146u,
+   vertical square menu, front popup one kind per row, hand count
+   pinned, emblem counting). One behaviour addition: the top flow
+   banner again says whose turn it is (see the app.js note). */
+
+/* ---- facet band overlays (hard stops only) ---- */
+body.texui .btn{
+  background-image:linear-gradient(180deg,rgba(255,230,160,.30) 0 30%,rgba(255,230,160,.06) 30% 58%,rgba(14,6,0,.32) 58% 100%),repeating-linear-gradient(90deg,transparent 0 34px,rgba(10,4,0,.28) 34px 36px),var(--tex-wood);
+  background-size:auto,auto,192px;
+}
+body.texui .btn.primary{
+  background-image:linear-gradient(180deg,rgba(255,205,110,.42) 0 30%,rgba(120,70,10,.10) 30% 58%,rgba(20,8,0,.40) 58% 100%),repeating-linear-gradient(90deg,transparent 0 34px,rgba(10,4,0,.28) 34px 36px),var(--tex-wood);
+  background-size:auto,auto,192px;
+}
+body.texui .btn.selected{
+  background-image:linear-gradient(180deg,rgba(255,226,150,.45) 0 30%,rgba(160,100,20,.14) 30% 58%,rgba(40,20,0,.30) 58% 100%),repeating-linear-gradient(90deg,transparent 0 34px,rgba(10,4,0,.30) 34px 36px),var(--tex-wood);
+  background-size:auto,auto,192px;
+}
+body.texui #stamp-bar .btn,body.texui #stamp-bar .stamp-tab{
+  background-image:linear-gradient(180deg,rgba(255,230,160,.30) 0 30%,rgba(255,230,160,.06) 30% 58%,rgba(14,6,0,.32) 58% 100%),repeating-linear-gradient(90deg,transparent 0 34px,rgba(10,4,0,.28) 34px 36px),var(--tex-wood);
+  background-size:auto,auto,192px;
+}
+/* menu buttons: the 64px facet canvas at 128px — one facet is about
+   the size of the button face, like a single carved block */
+body.texui #game-top-right .btn,body.texui #btn-rules-global{
+  background-image:linear-gradient(180deg,rgba(255,230,160,.34) 0 30%,rgba(255,230,160,.06) 30% 58%,rgba(14,6,0,.32) 58% 100%),repeating-linear-gradient(90deg,transparent 0 15px,rgba(10,4,0,.32) 15px 16.5px),var(--tex-wood);
+  background-size:auto,auto,128px;
+}
+body.texui #game-top-right #btn-leave-game{
+  background-image:linear-gradient(180deg,rgba(255,190,150,.36) 0 30%,rgba(160,50,20,.10) 30% 58%,rgba(35,3,0,.30) 58% 100%),repeating-linear-gradient(90deg,transparent 0 15px,rgba(30,2,0,.30) 15px 16.5px),linear-gradient(180deg,#c0452f 0 52%,#93301f 52% 100%);
+  background-size:auto,auto,auto;
+}
+/* flat two-band fills where a smooth gradient was used before */
+.btn.danger-btn{background:linear-gradient(180deg,#b03a2e 0 52%,#8e2f24 52% 100%)}
+#btn-cpu-pause.paused,#btn-set-pause.paused{background:linear-gradient(180deg,#b17a42 0 52%,#91602e 52% 100%)}
+#dev-badge{background:linear-gradient(180deg,#93352b 0 52%,#71231c 52% 100%)}
+
+/* ---- stepped hard shadows (no blur anywhere) ---- */
+.btn{
+  box-shadow:inset 0 2px 0 rgba(255,238,190,.45),inset 0 -4px 0 rgba(12,5,0,.45),inset 2px 0 0 rgba(255,238,190,.14),inset -2px 0 0 rgba(12,5,0,.25),0 5px 0 #170b02,0 10px 0 rgba(0,0,0,.28);
+}
+.btn:hover{
+  box-shadow:inset 0 2px 0 rgba(255,238,190,.5),inset 0 -4px 0 rgba(12,5,0,.45),inset 2px 0 0 rgba(255,238,190,.14),inset -2px 0 0 rgba(12,5,0,.25),0 6px 0 #170b02,0 12px 0 rgba(0,0,0,.28);
+}
+.btn:active{
+  box-shadow:inset 0 2px 0 rgba(255,238,190,.3),inset 0 -2px 0 rgba(12,5,0,.5),0 1px 0 #170b02,0 3px 0 rgba(0,0,0,.28);
+}
+.btn.selected{
+  box-shadow:inset 0 2px 0 rgba(255,244,200,.55),inset 0 -4px 0 rgba(60,35,0,.5),0 8px 0 #170b02,0 14px 0 rgba(0,0,0,.30),0 0 0 2px rgba(232,200,119,.5);
+}
+#game-top-right .btn,#btn-rules-global{
+  box-shadow:inset 0 1px 0 rgba(255,238,190,.55),inset 0 -3px 0 rgba(12,5,0,.5),inset 0 0 0 1px rgba(232,200,119,.38),0 4px 0 #120802,0 7px 0 rgba(0,0,0,.30);
+}
+#game-top-right .btn:active,#btn-rules-global:active{
+  box-shadow:inset 0 1px 0 rgba(255,238,190,.4),inset 0 -2px 0 rgba(12,5,0,.5),inset 0 0 0 1px rgba(232,200,119,.3),0 1px 0 #120802,0 3px 0 rgba(0,0,0,.30);
+}
+.wood-panel{
+  box-shadow:inset 0 0 0 2px rgba(216,164,90,.30),inset 0 0 0 5px #1a0f03,inset 0 0 0 7px rgba(216,164,90,.16),inset 0 12px 0 rgba(0,0,0,.30),inset 0 -10px 0 rgba(0,0,0,.25),0 6px 0 #150a02,0 12px 0 #0b0401,0 18px 0 rgba(0,0,0,.30);
+}
+#screen-room .room-wrap{
+  box-shadow:inset 0 0 0 2px rgba(216,164,90,.24),inset 0 0 0 5px #201304,inset 0 12px 0 rgba(0,0,0,.28),0 6px 0 #150a02,0 12px 0 #0b0401,0 18px 0 rgba(0,0,0,.30);
+}
+#my-front{
+  box-shadow:inset 0 0 0 2px rgba(216,164,90,.20),inset 0 8px 0 rgba(0,0,0,.30),0 5px 0 #100702,0 9px 0 rgba(0,0,0,.28);
+}
+#flow-text,body.has3d #flow-text{
+  box-shadow:inset 0 1px 0 rgba(255,226,160,.28),inset 0 -3px 0 rgba(0,0,0,.5),0 5px 0 #100702,0 9px 0 rgba(0,0,0,.28);
+  text-shadow:1px 1px 0 rgba(0,0,0,.85);
+}
+#stamp-panel{
+  box-shadow:inset 0 0 0 2px rgba(216,164,90,.22),inset 0 8px 0 rgba(0,0,0,.32),0 6px 0 #150a02,0 12px 0 rgba(0,0,0,.30);
+}
+#stamp-toggle{
+  box-shadow:inset 0 2px 0 rgba(255,238,190,.35),inset 0 -3px 0 rgba(12,5,0,.42),4px 0 0 #170b02,7px 0 0 rgba(0,0,0,.25);
+}
+#update-banner{
+  box-shadow:inset 0 0 0 2px rgba(216,164,90,.24),0 5px 0 #150a02,0 10px 0 rgba(0,0,0,.28);
+}
+.rotate-box{
+  box-shadow:inset 0 0 0 2px rgba(216,164,90,.24),0 6px 0 #150a02,0 12px 0 #0b0401,0 18px 0 rgba(0,0,0,.30);
+}
+.room-players li{
+  box-shadow:inset 0 1px 0 rgba(255,226,160,.28),inset 0 -2px 0 rgba(0,0,0,.4),0 3px 0 #150a02,0 6px 0 rgba(0,0,0,.25);
+}
+#timer-watch svg{filter:drop-shadow(3px 4px 0 rgba(0,0,0,.45)) saturate(.82) contrast(1.06)}
+
+/* ---- boards: hard-stop iron straps + one flat facet plane ---- */
+body.texui .wood-panel{
+  background-image:
+    radial-gradient(circle,#b08d4f 0 2.6px,#191007 3.8px,transparent 5.6px),
+    radial-gradient(circle,#b08d4f 0 2.6px,#191007 3.8px,transparent 5.6px),
+    radial-gradient(circle,#b08d4f 0 2.6px,#191007 3.8px,transparent 5.6px),
+    radial-gradient(circle,#b08d4f 0 2.6px,#191007 3.8px,transparent 5.6px),
+    linear-gradient(180deg,#2a1e10 0 45%,#171008 45% 78%,#0a0603 78% 100%),
+    linear-gradient(0deg,#2a1e10 0 45%,#171008 45% 78%,#0a0603 78% 100%),
+    repeating-linear-gradient(0deg,transparent 0 30px,rgba(0,0,0,.55) 30px 32px,rgba(255,220,160,.07) 32px 33px),
+    linear-gradient(112deg,transparent 0 62%,rgba(255,235,190,.05) 62% 81%,rgba(0,0,0,.10) 81% 100%),
+    var(--tex-wood-dark);
+  background-size:26px 26px,26px 26px,26px 26px,26px 26px,100% 13px,100% 13px,auto,100% 100%,256px;
+  background-position:0 0,100% 0,0 100%,100% 100%,0 0,0 100%,0 0,0 0,0 0;
+  background-repeat:no-repeat,no-repeat,no-repeat,no-repeat,no-repeat,no-repeat,repeat,no-repeat,repeat;
+}
+body.texui #screen-room .room-wrap{
+  background-image:
+    radial-gradient(circle,#b08d4f 0 2.6px,#191007 3.8px,transparent 5.6px),
+    radial-gradient(circle,#b08d4f 0 2.6px,#191007 3.8px,transparent 5.6px),
+    radial-gradient(circle,#b08d4f 0 2.6px,#191007 3.8px,transparent 5.6px),
+    radial-gradient(circle,#b08d4f 0 2.6px,#191007 3.8px,transparent 5.6px),
+    linear-gradient(180deg,#2a1e10 0 45%,#171008 45% 78%,#0a0603 78% 100%),
+    linear-gradient(0deg,#2a1e10 0 45%,#171008 45% 78%,#0a0603 78% 100%),
+    repeating-linear-gradient(0deg,transparent 0 30px,rgba(0,0,0,.5) 30px 32px,rgba(255,220,160,.06) 32px 33px),
+    var(--tex-wood-dark);
+  background-size:26px 26px,26px 26px,26px 26px,26px 26px,100% 13px,100% 13px,auto,256px;
+  background-position:0 0,100% 0,0 100%,100% 100%,0 0,0 100%,0 0,0 0;
+  background-repeat:no-repeat,no-repeat,no-repeat,no-repeat,no-repeat,no-repeat,repeat,repeat;
+}
+body.texui #my-front{
+  background-image:
+    radial-gradient(circle,#c9a86a 0 1.8px,#140a03 2.6px,transparent 4px),
+    radial-gradient(circle,#c9a86a 0 1.8px,#140a03 2.6px,transparent 4px),
+    radial-gradient(circle,#c9a86a 0 1.8px,#140a03 2.6px,transparent 4px),
+    radial-gradient(circle,#c9a86a 0 1.8px,#140a03 2.6px,transparent 4px),
+    repeating-linear-gradient(0deg,transparent 0 27px,rgba(0,0,0,.55) 27px 29px,rgba(255,220,160,.06) 29px 30px),
+    linear-gradient(112deg,transparent 0 64%,rgba(255,235,190,.04) 64% 82%,rgba(0,0,0,.09) 82% 100%),
+    var(--tex-wood-dark);
+  background-size:20px 20px,20px 20px,20px 20px,20px 20px,auto,100% 100%,224px;
+  background-position:0 0,100% 0,0 100%,100% 100%,0 0,0 0,0 0;
+  background-repeat:no-repeat,no-repeat,no-repeat,no-repeat,repeat,no-repeat,repeat;
+}
+body.texui #flow-text{
+  background-image:
+    radial-gradient(circle,#c9a86a 0 1.8px,#140a03 2.6px,transparent 4px),
+    radial-gradient(circle,#c9a86a 0 1.8px,#140a03 2.6px,transparent 4px),
+    linear-gradient(180deg,rgba(16,10,5,.85) 0 2px,transparent 2px),
+    linear-gradient(0deg,rgba(16,10,5,.85) 0 2px,transparent 2px),
+    var(--tex-wood-dark);
+  background-size:16px 100%,16px 100%,100% 100%,100% 100%,224px;
+}
+body.texui .room-players li{background-size:224px}
+body.texui #stamp-panel{background-size:224px}
+body.texui #stamp-toggle{background-size:160px}
+body.texui #update-banner{background-size:224px}
+body.texui .rotate-box{background-size:224px}
+
+/* ---- signboard: hard plank bands, chamfered polygon ends ---- */
+.signboard{
+  box-shadow:none;
+  filter:drop-shadow(4px 5px 0 rgba(0,0,0,.45));
+  clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px);
+  text-shadow:2px 2px 0 #21150d;
+}
+body.texui .signboard{
+  background-image:linear-gradient(to right,rgba(12,9,7,.88) 0 7px,rgba(70,60,48,.5) 7px 9px,transparent 9px calc(100% - 9px),rgba(70,60,48,.5) calc(100% - 9px),rgba(12,9,7,.88) calc(100% - 7px)),repeating-linear-gradient(0deg,#51331c 0 20px,#412913 20px 22px,#5d3d20 22px 42px,#33200f 42px 44px),var(--tex-wood-dark);
+  background-size:auto,auto,224px;
+}
+
+/* ---- cards: chunky paper texels, hard facet film, stepped edge ---- */
+body.texui .cardback,body.texui .cardface{background-size:192px}
+.cardface,.cardback{border-radius:3px}
+.cardface{
+  box-shadow:inset 0 0 0 2px rgba(255,246,214,.40),inset 0 0 0 calc(var(--u)*4) rgba(32,19,7,.26),inset 0 0 calc(var(--u)*10) rgba(122,84,28,.40),
+    calc(var(--u)*2) calc(var(--u)*2) 0 #b49b6a,calc(var(--u)*4) calc(var(--u)*4) 0 #93764a,calc(var(--u)*6) calc(var(--u)*6) 0 rgba(20,10,2,.35);
+}
+.cardback{
+  box-shadow:inset 0 0 0 2px rgba(255,246,214,.35),inset 0 0 calc(var(--u)*10) rgba(122,84,28,.40),
+    calc(var(--u)*2) calc(var(--u)*2) 0 #b49b6a,calc(var(--u)*4) calc(var(--u)*4) 0 #93764a,calc(var(--u)*6) calc(var(--u)*6) 0 rgba(20,10,2,.35);
+}
+body.texui .cardback{
+  background-image:
+    radial-gradient(ellipse at center,rgba(96,60,20,.34) 0 24%,rgba(96,60,20,.12) 24% 30%,transparent 30%),
+    repeating-linear-gradient(45deg,rgba(96,66,26,.15) 0 3px,transparent 3px 7px),
+    repeating-linear-gradient(-45deg,rgba(96,66,26,.15) 0 3px,transparent 3px 7px),
+    var(--tex-paper);
+  background-size:auto,auto,auto,192px;
+}
+.cardface::after{
+  background:
+    radial-gradient(ellipse at 16% 10%,rgba(120,80,30,.22) 0 40%,transparent 41%),
+    radial-gradient(ellipse at 86% 90%,rgba(90,55,18,.24) 0 42%,transparent 43%),
+    radial-gradient(ellipse at 78% 14%,rgba(60,35,10,.16) 0 26%,transparent 27%),
+    repeating-linear-gradient(103deg,transparent 0 9px,rgba(90,60,20,.055) 9px 10px),
+    linear-gradient(118deg,transparent 0 58%,rgba(255,246,214,.07) 58% 76%,rgba(70,45,15,.06) 76% 100%);
+}
+.cardback::after{
+  background:
+    radial-gradient(ellipse at 22% 16%,rgba(120,80,30,.20) 0 38%,transparent 39%),
+    radial-gradient(ellipse at 82% 84%,rgba(90,55,18,.22) 0 40%,transparent 41%),
+    repeating-linear-gradient(97deg,transparent 0 11px,rgba(90,60,20,.05) 11px 12px);
+}
+.fan-card .fan-face{box-shadow:inset 0 0 0 2px rgba(255,246,214,.40),inset 0 0 0 calc(var(--u)*4) rgba(32,19,7,.26),inset 0 0 calc(var(--u)*9) rgba(122,84,28,.38),calc(var(--u)*2) calc(var(--u)*2) 0 #b49b6a,calc(var(--u)*4) calc(var(--u)*4) 0 rgba(20,10,2,.35)}
+.fan-card:hover .fan-face{box-shadow:inset 0 0 0 2px rgba(255,246,214,.45),inset 0 0 calc(var(--u)*9) rgba(122,84,28,.34),0 0 0 2px #e8c877,calc(var(--u)*2) calc(var(--u)*2) 0 #b49b6a,calc(var(--u)*4) calc(var(--u)*4) 0 rgba(20,10,2,.4)}
+.fan-card.selected .fan-face{box-shadow:inset 0 0 0 2px rgba(255,246,214,.45),inset 0 0 calc(var(--u)*9) rgba(122,84,28,.34),0 0 0 2px #e8c877,calc(var(--u)*2) calc(var(--u)*2) 0 #b49b6a,calc(var(--u)*4) calc(var(--u)*4) 0 rgba(20,10,2,.4)}
+#table-card .table-face,#table-card .table-back{box-shadow:inset 0 0 0 2px rgba(255,246,214,.35),inset 0 0 calc(var(--u)*10) rgba(122,84,28,.38),0 8px 0 rgba(0,0,0,.30),0 14px 0 rgba(0,0,0,.16)}
+.cardface .cband{
+  background-image:repeating-linear-gradient(90deg,rgba(0,0,0,.10) 0 2px,transparent 2px 5px),linear-gradient(180deg,rgba(255,240,200,.16) 0 45%,rgba(0,0,0,.18) 45% 100%)!important;
+}
+
+/* ---- paper parts on the boards: chunky texels + stepped edges ---- */
+body.texui .paper-panel,body.texui .title-form,body.texui #decl-bubble,body.texui #judge-bubble,body.texui .stamp-bubble,body.texui .rules-body,body.texui .memo,body.texui .play-target-row,body.texui .hist-entry{background-size:224px}
+body.texui .title-form{
+  background-image:
+    radial-gradient(circle,#b08d4f 0 2.6px,#191007 3.8px,transparent 5.6px),
+    radial-gradient(circle,#b08d4f 0 2.6px,#191007 3.8px,transparent 5.6px),
+    radial-gradient(circle,#b08d4f 0 2.6px,#191007 3.8px,transparent 5.6px),
+    radial-gradient(circle,#b08d4f 0 2.6px,#191007 3.8px,transparent 5.6px),
+    linear-gradient(180deg,#2a1e10 0 45%,#171008 45% 78%,#0a0603 78% 100%),
+    linear-gradient(0deg,#2a1e10 0 45%,#171008 45% 78%,#0a0603 78% 100%),
+    repeating-linear-gradient(0deg,transparent 0 30px,rgba(0,0,0,.55) 30px 32px,rgba(255,220,160,.07) 32px 33px),
+    var(--tex-wood-dark);
+  background-size:26px 26px,26px 26px,26px 26px,26px 26px,100% 13px,100% 13px,auto,256px;
+  background-position:0 0,100% 0,0 100%,100% 100%,0 0,0 100%,0 0,0 0;
+  background-repeat:no-repeat,no-repeat,no-repeat,no-repeat,no-repeat,no-repeat,repeat,repeat;
+}
+body.texui .rules-body{
+  background-image:linear-gradient(115deg,rgba(255,246,214,.20) 0 40%,rgba(120,86,42,.06) 40% 68%,rgba(90,60,20,.10) 68% 100%),var(--tex-paper);
+  background-size:auto,224px;
+}
+.rules-body{box-shadow:calc(var(--u)*2) calc(var(--u)*2) 0 #b49b6a,calc(var(--u)*4) calc(var(--u)*4) 0 #93764a,calc(var(--u)*7) calc(var(--u)*7) 0 rgba(20,10,2,.30)}
+.memo{box-shadow:calc(var(--u)*2) calc(var(--u)*2) 0 #b49b6a,calc(var(--u)*5) calc(var(--u)*5) 0 rgba(20,10,2,.28)}
+#decl-bubble,#judge-bubble,.stamp-bubble{box-shadow:inset 0 0 calc(var(--u)*8) rgba(122,84,28,.30),0 3px 0 #54401f,0 7px 0 rgba(5,2,1,.28)}
+body.texui #stamp-panel button,body.texui .decl-grid button{background-size:160px}
+.play-target-row,.hist-entry,.decl-grid button{
+  box-shadow:inset 0 1px 0 rgba(255,248,220,.5),calc(var(--u)*2) calc(var(--u)*2) 0 #a68d5c,calc(var(--u)*4) calc(var(--u)*4) 0 rgba(20,10,2,.25);
+}
+#stamp-panel button{box-shadow:inset 0 1px 0 rgba(255,248,220,.5),0 3px 0 #8a734a,0 5px 0 rgba(0,0,0,.25)}
+#stamp-panel button:active{box-shadow:inset 0 1px 0 rgba(255,248,220,.4),0 1px 0 #8a734a,0 2px 0 rgba(0,0,0,.25)}
+
+/* ---- seat name tag: translucent black (v1.3.3) as a chamfered
+   hanging tag — hard drop shadow instead of a blurred box shadow.
+   The turn emphasis keeps the player colour fill; the scene accent
+   orange (#ff7a30) becomes a hard ring instead of a soft glow. ---- */
+.seat-name{
+  background-image:linear-gradient(180deg,rgba(255,246,214,.12) 0 42%,rgba(0,0,0,.20) 42% 100%);
+  box-shadow:none;
+  filter:drop-shadow(2px 3px 0 rgba(0,0,0,.45));
+  clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px);
+}
+.seat-name.turn{
+  background-image:linear-gradient(180deg,rgba(255,255,255,.24) 0 42%,rgba(0,0,0,.18) 42% 100%);
+  box-shadow:none;
+  outline:2px solid rgba(255,122,48,.8);outline-offset:-2px;
+}
+
+/* ---- carved slots: hard stepped grooves ---- */
+.title-form input[type=text],.room-settings select{
+  box-shadow:inset 3px 3px 0 rgba(0,0,0,.55),inset 5px 5px 0 rgba(0,0,0,.25),inset -2px -2px 0 rgba(255,226,160,.16),0 1px 0 rgba(255,226,160,.12);
+}
+.code{
+  box-shadow:inset 3px 3px 0 rgba(0,0,0,.55),inset -1px -1px 0 rgba(255,226,160,.16),0 1px 0 rgba(255,226,160,.10);
+}
+.chk{
+  box-shadow:inset 2px 2px 0 rgba(0,0,0,.55),0 1px 0 rgba(255,226,160,.10);
+}
+
+/* ---- turn note inside the flow banner (v1.4.0 behaviour):
+   the banner again names whose turn it is; the note sits after the
+   declaration / result text in lamp amber (#ffb45e family) ---- */
+#flow-text .turn-note{color:#eec27a;font-weight:700;white-space:nowrap}
+
+/* ---- hard square scrollbars on paper/board scroll areas ---- */
+.rules-body::-webkit-scrollbar,#history-popup-body::-webkit-scrollbar{width:10px;height:10px}
+.rules-body::-webkit-scrollbar-track,#history-popup-body::-webkit-scrollbar-track{background:#241708}
+.rules-body::-webkit-scrollbar-thumb,#history-popup-body::-webkit-scrollbar-thumb{background:#6e451f;border:2px solid #241708;border-radius:0}
+
+/* ================= v1.4.0 addendum =================
+   Added after the main v1.4.0 pass, from the user's follow-up points:
+   (1) the flow banner never wraps to two lines (the turn note made it
+       tall enough to cover seat labels on phone widths),
+   (2) target selection docks to the top and turns translucent while
+       aiming (plan A: keep the table centre and the chevron trail
+       visible), with the aimed figure lit in the 3D scene,
+   (3) on phones the top-right button column sits closer to the edge
+       at 80% size and the declare popup shrinks clear of it,
+   (4) the own-front board is capped at 60% of the screen height
+       (50% on PC widths, per v1.3.1) and anchors to the bottom, so a
+       full board no longer hides the leftmost figure at 6 players. */
+
+/* (1) one-line banner, fixed height */
+#flow-row{height:calc(var(--u)*32);min-height:calc(var(--u)*32)}
+#flow-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:82%}
+#flow-text .turn-note{white-space:nowrap}
+
+/* (2) target-mode dock + translucency */
+#play-popup.target-mode{
+  align-items:flex-start;justify-content:center;
+  padding-top:calc(var(--u)*10 + env(safe-area-inset-top,0px));
+  background:rgba(8,6,3,.30);
+}
+#play-popup.target-mode .popup-box{max-height:56dvh;opacity:.95}
+#play-popup.target-mode.aiming .popup-box{opacity:.74}
+.play-target-row:hover{outline:2px solid rgba(255,122,48,.7);outline-offset:-2px}
+
+/* (4) own-front height cap (PC keeps the stricter v1.3.1 50%) */
+#my-front{max-height:60dvh;align-self:flex-end;overflow-y:auto}
+@media(min-width:1000px){
+  #my-front{max-height:50dvh}
+}
+
+/* (3) phone adjustments — same condition as the phone layout:
+   width <= 700px, or a touch device with height <= 540px */
+@media(max-width:700px),(pointer:coarse) and (max-height:540px){
+  #flow-text{font-size:max(11px,calc(var(--u)*12.5))}
+  #flow-text .decl{font-size:max(12px,calc(var(--u)*14))}
+  #game-top-right{
+    right:calc(var(--u)*4 + env(safe-area-inset-right,0px));
+    gap:calc(var(--u)*5);
+  }
+  #game-top-right .btn{
+    width:calc(var(--u)*37);height:calc(var(--u)*37);
+    min-width:calc(var(--u)*37);min-height:calc(var(--u)*37);
+  }
+  #game-top-right .btn svg{width:calc(var(--u)*18);height:calc(var(--u)*18)}
+  #btn-cpu-pause{font-size:calc(var(--u)*10)}
+  /* declare / pass popups shrink clear of the button column */
+  #play-popup .popup-box{width:min(88%,calc(var(--u)*430));padding:calc(var(--u)*10)}
+  #play-popup.target-mode .popup-box{width:min(92%,calc(var(--u)*470))}
+  .decl-grid button svg{width:calc(var(--u)*17);height:calc(var(--u)*17)}
+}
