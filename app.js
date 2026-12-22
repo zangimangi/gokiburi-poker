@@ -1,5 +1,5 @@
 'use strict';
-/* ゴキブリポーカー v1.0.2 - PeerJS ホスト権威クライアント */
+/* ゴキブリポーカー v1.0.3 - PeerJS ホスト権威クライアント */
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -334,6 +334,93 @@ function hostStamp(playerId, idx) {
   setTimeout(hostBroadcast, 2100);
 }
 
+/* ================= 開発者モード / テストプレイCPU =================
+   CPUは通常のゲストと同じ経路を通る仮想ゲストとして実装する:
+   参加(join) → ホストからの個別ビュー受信(conn.send) → 行動送信(hostOnGuestMessage)。
+   秘匿も通常ゲストと同じく hostMakeView の個別ビューで担保される。 */
+let devMode = false;
+const cpus = {}; // id -> {id, name, conn, view, pendingKey, actedKey, timer}
+
+function cpuDecide(v, cpuId) {
+  if (!v || v.phase !== 'game' || !v.players) return null;
+  if (v.gamePhase === 'play' && v.starterId === cpuId) {
+    const hand = v.myHand || [];
+    if (!hand.length) return null;
+    const card = hand[Math.floor(Math.random() * hand.length)];
+    const others = v.players.filter(p => p.id !== cpuId);
+    if (!others.length) return null;
+    const to = others[Math.floor(Math.random() * others.length)].id;
+    // 宣言は実物一致を基本に、時々ずらす
+    const declared = Math.random() < 0.7 ? card : L.TYPES[Math.floor(Math.random() * L.TYPES.length)];
+    return { t: 'play', card: card, to: to, declared: declared };
+  }
+  if (v.gamePhase === 'decide' && v.current && v.current.to === cpuId) {
+    if (v.current.canPass && Math.random() < 0.45) {
+      const targets = v.current.allowedTargets || [];
+      if (targets.length) {
+        const to = targets[Math.floor(Math.random() * targets.length)];
+        const declared = Math.random() < 0.5 ? v.current.declared : L.TYPES[Math.floor(Math.random() * L.TYPES.length)];
+        return { t: 'pass', to: to, declared: declared };
+      }
+    }
+    // 回せない場合（最後の受け手含む）は必ず判定する
+    return { t: 'judge', claimTrue: Math.random() < 0.5 };
+  }
+  return null;
+}
+function cpuTurnKey(v) {
+  if (!v) return '';
+  const c = v.current;
+  return [v.phase, v.gamePhase || '', v.starterId || '',
+    c ? [c.from, c.to, c.declared, (c.actors || []).length].join('>') : '',
+    v.myHand ? v.myHand.length : 0, v.loser || ''].join('|');
+}
+function cpuReceive(cpu, msg) {
+  if (msg && msg.t === 'view') { cpu.view = msg.view; cpuSchedule(cpu); }
+}
+function cpuSchedule(cpu) {
+  const v = cpu.view;
+  if (!v || v.phase !== 'game') return;
+  if (!cpuDecide(v, cpu.id)) return;
+  const key = cpuTurnKey(v);
+  if (cpu.actedKey === key || cpu.pendingKey === key) return;
+  cpu.pendingKey = key;
+  const delay = 1000 + Math.random() * 1500; // 1〜2.5秒（制限時間内に必ず動く）
+  cpu.timer = setTimeout(() => {
+    cpu.pendingKey = null;
+    if (cpu.actedKey === key) return;
+    // 発火時点で最新のビューから打ち直し、状態が変わっていたら見送る
+    const fresh = cpu.view;
+    if (!fresh || cpuTurnKey(fresh) !== key) return;
+    const action = cpuDecide(fresh, cpu.id);
+    if (!action) return;
+    cpu.actedKey = key;
+    hostOnGuestMessage(cpu.conn, { t: 'action', action: action });
+  }, delay);
+}
+function addCpu() {
+  if (!isHost || !hostState || hostState.phase !== 'lobby') return;
+  if (hostState.members.length >= 6) return;
+  const n = Object.keys(cpus).length + 1;
+  const cpu = {
+    id: 'cpu-' + n + '-' + Math.random().toString(36).slice(2, 6),
+    name: 'CPU' + n, view: null, pendingKey: null, actedKey: null, timer: null
+  };
+  cpu.conn = { send: msg => cpuReceive(cpu, msg), close: () => {} };
+  cpus[cpu.id] = cpu;
+  hostOnGuestMessage(cpu.conn, { t: 'join', token: cpu.id, name: cpu.name });
+}
+function removeCpu(id) {
+  const cpu = cpus[id];
+  if (cpu && cpu.timer) clearTimeout(cpu.timer);
+  delete cpus[id];
+  if (hostState && hostState.phase === 'lobby') {
+    hostState.members = hostState.members.filter(m => m.id !== id);
+    hostBroadcast();
+  }
+}
+function clearCpus() { Object.keys(cpus).slice().forEach(removeCpu); }
+
 /* ================= ゲスト ================= */
 const JOIN_TIMEOUT_MS = 15000;
 let joinAttempt = 0, joinTimer = null;
@@ -469,8 +556,23 @@ function renderRoom() {
     li.innerHTML = '<span></span><span class="disc"></span>';
     li.children[0].textContent = m.name + (m.id === view.myId ? '（あなた）' : '') + (view.members[0] && m.id === view.members[0].id ? '（ホスト）' : '');
     li.children[1].textContent = m.connected ? '' : '切断中';
+    if (devMode && view.isHost && view.phase === 'lobby' && m.id.indexOf('cpu-') === 0) {
+      const rb = document.createElement('button');
+      rb.className = 'btn small'; rb.textContent = '外す';
+      rb.addEventListener('click', () => removeCpu(m.id));
+      li.appendChild(rb);
+    }
     ul.appendChild(li);
   });
+  const cc = $('cpu-controls');
+  if (cc) {
+    const showCpu = devMode && view.isHost && view.phase === 'lobby';
+    cc.classList.toggle('hidden', !showCpu);
+    if (showCpu) {
+      $('btn-add-cpu').disabled = (view.members || []).length >= 6;
+      $('cpu-note').textContent = '自分＋CPU・ゲストで最大6人まで';
+    }
+  }
   const btn = $('btn-start');
   if (view.isHost) {
     btn.classList.remove('hidden');
@@ -790,6 +892,15 @@ document.addEventListener('DOMContentLoaded', () => {
     $('title-msg').textContent = '接続しています…';
     joinRoom(code);
   });
+  $('btn-devmode').addEventListener('click', () => {
+    devMode = !devMode;
+    $('dev-badge').classList.toggle('hidden', !devMode);
+    $('btn-devmode').classList.toggle('dev-on', devMode);
+    // 対局中はCPUを外さない（ロビーでのみ一括解除）
+    if (!devMode && hostState && hostState.phase === 'lobby') clearCpus();
+    render();
+  });
+  $('btn-add-cpu').addEventListener('click', () => { addCpu(); renderRoom(); });
   refreshInstallButton();
   $('btn-install').addEventListener('click', onInstallClick);
   $('btn-install-close').addEventListener('click', () => $('install-sheet').classList.add('hidden'));

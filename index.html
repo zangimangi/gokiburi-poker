@@ -13,9 +13,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=1.0.2">
+<link rel="stylesheet" href="style.css?v=1.0.3">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="game-logic.js?v=1.0.2"></script>
+<script src="game-logic.js?v=1.0.3"></script>
 </head>
 <body>
 
@@ -25,12 +25,13 @@
     <p>横画面で遊ぶゲームです。<br>端末を横向きにしてください。</p>
   </div>
 </div>
+<div id="dev-badge" class="hidden">開発者モード</div>
 
 <!-- タイトル -->
 <section id="screen-title" class="screen active">
   <div class="title-wrap">
     <div class="signboard title-sign"><h1>ゴキブリポーカー</h1></div>
-    <p class="version">v1.0.2</p>
+    <p class="version">v1.0.3</p>
     <div class="title-form">
       <label>名前 <input id="input-name" type="text" maxlength="10" placeholder="名前"></label>
       <div class="title-actions">
@@ -44,6 +45,7 @@
       <div class="title-sub">
         <button id="btn-install" class="btn small">ホームに追加</button>
         <button id="btn-rules-title" class="btn small">ルール</button>
+        <button id="btn-devmode" class="btn small">開発者モード</button>
         <label class="chk"><input type="checkbox" id="chk-se" checked> 効果音</label>
         <label class="chk"><input type="checkbox" id="chk-bgm" checked> BGM</label>
       </div>
@@ -70,6 +72,11 @@
       <span id="timer-note" class="note"></span>
     </div>
     <p id="room-msg" class="msg"></p>
+    <div id="cpu-controls" class="room-cpu hidden">
+      <span>テストプレイCPU</span>
+      <button id="btn-add-cpu" class="btn small">CPUを追加</button>
+      <span id="cpu-note" class="note"></span>
+    </div>
     <div class="room-actions">
       <button id="btn-start" class="btn primary" disabled>開始する</button>
       <button id="btn-rules-room" class="btn small">ルール</button>
@@ -161,6 +168,6 @@
   </div>
 </div>
 
-<script src="app.js?v=1.0.2"></script>
+<script src="app.js?v=1.0.3"></script>
 </body>
 </html>
