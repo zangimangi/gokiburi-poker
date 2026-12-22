@@ -91,7 +91,7 @@ body.cpu-paused #btn-cpu-pause{background:linear-gradient(#b03a2e,#8e2f24);color
    Hovering (or selecting) a group lifts it out of the fan so the card
    under the cursor is unmistakable. */
 .fan-card{position:relative;transform:rotate(var(--rot,0deg));transform-origin:50% 135%}
-.fan-card + .fan-card{margin-left:calc(var(--cw,52px) * -0.34)}
+.fan-card + .fan-card{margin-left:calc(var(--cw,52px) * var(--fan-overlap,-0.34))}
 .fan-card.selected{margin-bottom:0}
 .fan-card:hover{z-index:42!important}
 .fan-lift{position:relative;transition:transform .13s ease-out}
@@ -261,14 +261,11 @@ body.dev-on #timer-watch{top:calc(var(--u)*38 + env(safe-area-inset-top, 0px))}
 /* declaration and judge-call bubbles speak louder (item 12) */
 #decl-bubble{font-size:max(19px,calc(var(--u)*23));padding:calc(var(--u)*7) calc(var(--u)*16)}
 #judge-bubble{font-size:max(23px,calc(var(--u)*28));padding:calc(var(--u)*8) calc(var(--u)*18)}
-/* whose turn it is (item 6): pulsing chip outline, a banner under the
-   chips row, and the acting player's seat label lit in their colour */
+/* whose turn it is (item 6): pulsing chip outline and the acting
+   player's seat label lit in their colour. The top turn banner added
+   here was removed again in v1.3.2 (user instruction). */
 .other-chip.turn{outline:3px solid #ff9a3c;outline-offset:1px;animation:chip-turn 1.05s ease-in-out infinite}
 @keyframes chip-turn{0%,100%{filter:brightness(1)}50%{filter:brightness(1.3)}}
-#turn-banner{display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*7);min-height:calc(var(--u)*25);padding:calc(var(--u)*1) 0;font-weight:900;font-size:max(14px,calc(var(--u)*17));color:#ffeec2;text-shadow:0 2px 3px rgba(0,0,0,.92);letter-spacing:.03em}
-#turn-banner .tb-dot{width:calc(var(--u)*13);height:calc(var(--u)*13);border-radius:50%;border:2px solid rgba(0,0,0,.55);flex:none;box-shadow:0 1px 3px rgba(0,0,0,.6)}
-#turn-banner.mine{color:#ffd98a;animation:tb-pulse 1s ease-in-out infinite}
-@keyframes tb-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
 .seat-name.turn{background:var(--pc,#888);color:#fff;transform:scale(1.14);border-bottom-color:#fff3d6;box-shadow:0 0 10px 2px rgba(255,170,60,.55)}
 /* popups join the polygon look (item 5): angled cut corners like the
    signboards, on top of the faceted paper texture */
@@ -414,15 +411,6 @@ body.texui .cardback{
 body.texui #my-front{background-image:var(--tex-wood-dark);background-size:160px}
 #my-front h4{color:#e8c877;letter-spacing:.06em;text-shadow:0 1px 2px rgba(0,0,0,.85);border-bottom:2px solid rgba(216,164,90,.35);padding-bottom:calc(var(--u)*3)}
 #my-front .front-row2.is-danger .fr-name,#my-front .front-row2.is-danger .fr-count{color:#ff8a76}
-/* turn banner: a small hanging wooden sign */
-#turn-banner{
-  align-self:center;background-color:#2c190b;border:2px solid #140a03;border-radius:3px;
-  padding:calc(var(--u)*3) calc(var(--u)*14);margin-top:calc(var(--u)*2);
-  transform:rotate(-.5deg);
-  box-shadow:inset 0 1px 0 rgba(255,226,160,.28),inset 0 -2px 0 rgba(0,0,0,.45),0 4px 0 #100702,0 8px 12px rgba(0,0,0,.5);
-}
-body.texui #turn-banner{background-image:var(--tex-wood-dark);background-size:150px}
-#turn-banner.mine{animation:tb-pulse 1s ease-in-out infinite}
 /* flow text: a wooden plaque instead of a translucent strip */
 #flow-text,body.has3d #flow-text{
   background-color:#2a180a;color:#f0e3c2;border:2px solid #140a03;border-radius:3px;
@@ -641,8 +629,8 @@ body.texui #btn-leave-game,body.texui #btn-set-leave{
     display:block;position:absolute;
     top:calc(var(--u)*8 + env(safe-area-inset-top,0px));right:calc(var(--u)*10 + env(safe-area-inset-right,0px));z-index:56;
   }
-  /* 手札をもっと下げる（カード下部15%≒13uまでは画面下に隠れてよい） */
-  #my-hand .fan-wrap,#my-hand .hand-stacks{transform:translateY(calc(var(--u)*13))}
+  /* 手札をもっと下げる（v1.3.1で 13u、v1.3.2でユーザーの「もっと下でいい」を受けて 24u に拡大） */
+  #my-hand .fan-wrap,#my-hand .hand-stacks{transform:translateY(calc(var(--u)*24))}
 }
 
 @media (min-width:1000px){
@@ -650,4 +638,39 @@ body.texui #btn-leave-game,body.texui #btn-set-leave{
   :root{--u:clamp(.72px,calc(100dvh / 400),1.38px)}
   /* 自分の場だけは小さく保ち、画面下で高さ50%を超えない */
   #my-front{width:15%;max-height:50dvh;align-self:flex-end}
+}
+
+/* ================= v1.3.2 =================
+   - 一番上のターンバナー（「〜の番です」）を廃止（上記で削除済み）
+   - スマホ版でスタンプの三角が自分の場に重なって押せない問題の修正:
+     左端にスタンプ専用レーンを確保し、下段（自分の場・手札）をその分だけ
+     右へずらす。三角はレーン内に収まり、場や手札とは重ならない。
+     あわせて三角を幅・高さとも大きくし、確実にタップできるようにする
+   - スマホ版の手札はさらに下げた（v1.3.1セクションの translateY を参照）
+   - PC版のカードサイズを現行の2.2倍にする（--card-scale と下記の寸法上書き。
+     手札ファンは app.js が --card-scale / --fan-overlap を読んで計算する） */
+:root{--card-scale:1;--fan-overlap:-0.34}
+@media (max-width:700px){
+  #bottom-row{margin-left:calc(var(--u)*44)}
+  #stamp-toggle{
+    width:calc(var(--u)*40);min-height:calc(var(--u)*76);
+    font-size:calc(var(--u)*17);
+  }
+  #stamp-bar{left:calc(var(--u)*48 + env(safe-area-inset-left,0px))}
+}
+@media (min-width:1000px){
+  /* PC版: カード表示全般を現行の2.2倍にする。扇は重なり幅を強めて収める */
+  :root{--card-scale:2.2;--fan-overlap:-0.52}
+  .cardface{width:calc(var(--u)*132);height:calc(var(--u)*167)}
+  .cardback{width:calc(var(--u)*114);height:calc(var(--u)*154)}
+  .cardface svg{width:calc(var(--u)*75);height:calc(var(--u)*75)}
+  .cardface span{font-size:calc(var(--u)*22)}
+  #table-card .table-face,#table-card .table-back{width:calc(var(--u)*154);height:calc(var(--u)*202)}
+  #table-card .table-face svg{width:calc(var(--u)*97);height:calc(var(--u)*97)}
+  .front-row2 .front-face{width:calc(var(--u)*66);height:calc(var(--u)*84)}
+  .front-row2 .front-face svg{width:calc(var(--u)*42);height:calc(var(--u)*42)}
+  .front-row2 .mini-card + .mini-card{margin-left:calc(var(--u)*-46)}
+  #front-popup .front-row2 .mini-card + .mini-card{margin-left:calc(var(--u)*-37)}
+  .front-card .front-face{width:calc(var(--u)*106);height:calc(var(--u)*132)}
+  .front-card .front-face svg{width:calc(var(--u)*66);height:calc(var(--u)*66)}
 }

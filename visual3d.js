@@ -1,4 +1,4 @@
-/* ゴキブリポーカー v1.3.1 — DOM integration for the 3D scene:
+/* ゴキブリポーカー v1.3.2 — DOM integration for the 3D scene:
    - syncs 3D seat count / player colors with the game view
    - renders the declaration as a speech bubble from the declarer's seat
      (the central sign overlay itself is hidden by visual-sample4.css)

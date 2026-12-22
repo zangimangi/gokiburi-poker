@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.3.1 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.3.1';
+/* ゴキブリポーカー v1.3.2 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.3.2';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -928,7 +928,15 @@ function renderGame() {
   const k = Math.max(1, fanTypes.length);
   const uS = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 1;
   const availW = Math.max(140, mh.clientWidth - 10);
-  const cw = Math.max(34, Math.min(Math.floor(70 * uS), Math.floor(availW / k * 1.5)));
+  /* PC版（幅1000px以上）は CSS変数 --card-scale=2.2 でカードを2.2倍にする（v1.3.2） */
+  const cardScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-scale')) || 1;
+  let cw = Math.max(34, Math.min(Math.floor(70 * uS * cardScale), Math.floor(availW / k * 1.5 * cardScale)));
+  /* 扇の総幅が手札エリアに収まるよう、重なり幅（--fan-overlap）から上限を計算する */
+  const fanOverlap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fan-overlap'));
+  if (k > 1 && isFinite(fanOverlap)) {
+    const fit = Math.floor(availW / (1 + (k - 1) * (1 + fanOverlap)));
+    cw = Math.min(cw, Math.max(34, fit));
+  }
   const ch = Math.round(cw * 76 / 58);
   const spread = Math.min(48, k * 8);
   let hh = '<h4>自分の手札（' + v.myHand.length + '枚）</h4><div class="fan-wrap held-fan" style="--cw:' + cw + 'px">';
@@ -956,27 +964,8 @@ function renderGame() {
   $('btn-open-judge').classList.toggle('hidden', !(isMyDecideTurn() && !judgeOpen));
   renderJudgePopup();
   renderStamps();
-  /* ターンバナー: 誰の番かを常時一目で分かるようにする（出す番／判定） */
-  const tb = $('turn-banner');
-  if (tb) {
-    let tbText = '', tbColor = '', tbMine = false, tbShow = false;
-    if (v.gamePhase === 'play') {
-      const st = v.players.find(p => p.id === v.starterId);
-      if (st) { tbShow = true; tbMine = st.id === v.myId; tbColor = colorOf(st.id); tbText = tbMine ? 'あなたの番です（カードを出す）' : st.name + ' の番です（カードを出す）'; }
-    } else if (v.gamePhase === 'decide' && v.current) {
-      const to = v.players.find(p => p.id === v.current.to);
-      if (to) { tbShow = true; tbMine = to.id === v.myId; tbColor = colorOf(to.id); tbText = tbMine ? 'あなたの判定です' : to.name + ' の判定です'; }
-    }
-    const tbSig = tbShow ? tbText + '|' + tbColor + '|' + (tbMine ? 1 : 0) : '';
-    if (regionChanged('turnbanner', tbSig)) {
-      tb.classList.toggle('hidden', !tbShow);
-      tb.classList.toggle('mine', tbMine);
-      if (tbShow) {
-        tb.querySelector('.tb-dot').style.background = tbColor;
-        tb.querySelector('.tb-text').textContent = tbText;
-      }
-    }
-  }
+  /* ターンバナーは v1.3.2 で廃止（ユーザー指示）。誰の番かは席名ラベルの
+     強調（.seat-name.turn）と中段の流れ表示で示す */
   /* 履歴ポップアップを開いている間は最新の履歴に追随する */
   if (!$('history-popup').classList.contains('hidden')) renderHistory();
   /* CPU一時停止ボタンは開発者モード＋ホスト＋CPU在席のときだけ出す
