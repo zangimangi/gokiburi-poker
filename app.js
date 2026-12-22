@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.2.0 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.2.0';
+/* ゴキブリポーカー v1.2.1 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.2.1';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -34,7 +34,7 @@ function cardFaceHtml(type) { return '<div class="cardface">' + svgFor(type) + '
 
 /* ---------- 保存 ---------- */
 const SAVE_KEY = 'gokiburi-poker-v1';
-let saved = { name: '', se: true, bgm: true, token: '', timer: 30, room: '' };
+let saved = { name: '', se: true, bgm: true, token: '', timer: 60, room: '' };
 try {
   const raw = localStorage.getItem(SAVE_KEY);
   if (raw) saved = Object.assign(saved, JSON.parse(raw));
@@ -789,7 +789,14 @@ function renderGame() {
   }
   if (activeKey && activeKey !== renderGame._slideKey) { fc.classList.remove('slide-in'); void fc.offsetWidth; fc.classList.add('slide-in'); playSe('pass'); }
   renderGame._slideKey=activeKey;
-  const ov=$('reveal-overlay'); if(v.gamePhase==='reveal'&&v.lastReveal){ov.classList.remove('hidden');$('reveal-card').innerHTML=cardFaceHtml(v.lastReveal.card);$('reveal-word').textContent=v.lastReveal.card===v.lastReveal.declared?'本当！':'ウソ！';}else ov.classList.add('hidden');
+  const ov=$('reveal-overlay');
+  if(v.gamePhase==='reveal'&&v.lastReveal){
+    ov.classList.remove('hidden');
+    /* 公開カードは公開内容が変わった時だけ作り直す。再描画のたびに innerHTML を
+       差し替えると flip-in アニメーションが再起動して点滅して見えるため。 */
+    const rk=v.lastReveal.card+'>'+v.lastReveal.declared;
+    if(renderGame._revealKey!==rk){renderGame._revealKey=rk;$('reveal-card').innerHTML=cardFaceHtml(v.lastReveal.card);$('reveal-word').textContent=v.lastReveal.card===v.lastReveal.declared?'本当！':'ウソ！';}
+  }else{ov.classList.add('hidden');renderGame._revealKey=null;}
   const bar=$('timer-bar'),fill=$('timer-bar-fill'),tt=$('timer-text'),showTimer=v.reconnectLeft==null&&v.timerSec>0&&(v.gamePhase==='play'||v.gamePhase==='decide');
   bar.classList.toggle('hidden',!showTimer); if(showTimer){fill.style.width=(v.timeLeft/v.timerSec*100)+'%';fill.classList.toggle('low',v.timeLeft<=10);tt.textContent=v.timeLeft<=10?v.timeLeft+'秒':'';}else tt.textContent='';
   /* 下段: 自分の場（要約は全種類を正しく表示し、タップで内訳ポップアップを開く） */

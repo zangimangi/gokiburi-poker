@@ -1,4 +1,4 @@
-/* ゴキブリポーカー v1.2.0 — Three.js ローポリ3D背景（scene3d.js）。
+/* ゴキブリポーカー v1.2.1 — Three.js ローポリ3D背景（scene3d.js）。
    style.css の後に読み込み、scene3d.js が最初のフレームを描画した場合だけ
    body.has3d を付ける。WebGL を使えない環境では従来の2D背景にフォールバックする。 */
 /* ---- 3D canvas layer ---- */
@@ -15,10 +15,12 @@ body.has3d #bottom-row::before{display:none}
 /* ---- declaration: central sign is replaced by a speech bubble ---- */
 #decl-overlay{background:transparent;pointer-events:none}
 #decl-overlay .decl-sign{display:none}
-#decl-bubble{position:absolute;z-index:36;transform:translateX(-50%) rotate(-1.2deg);max-width:62%;background-image:linear-gradient(180deg,rgba(255,252,230,.5),transparent 30%),radial-gradient(ellipse at 18% 24%,rgba(101,70,34,.16) 0 1px,transparent 3px),radial-gradient(ellipse at 76% 68%,rgba(92,61,28,.13) 0 1.5px,transparent 4px),radial-gradient(ellipse at 42% 82%,rgba(120,86,42,.10) 0 1px,transparent 3px);background-size:auto,auto,auto,auto;background-color:#e6d3a3;color:#382416;border:2px solid #49351f;border-radius:calc(var(--u)*11);padding:calc(var(--u)*5) calc(var(--u)*13);font-weight:900;font-size:max(15px,calc(var(--u)*18));letter-spacing:.04em;white-space:nowrap;box-shadow:0 3px 0 #54401f,0 10px 16px rgba(5,2,1,.55);pointer-events:none}
-#decl-bubble::before{content:"";position:absolute;left:50%;top:calc(var(--u)*-8);width:calc(var(--u)*14);height:calc(var(--u)*14);transform:translateX(-50%) rotate(45deg);background:#ecdcb0;border-left:2px solid #49351f;border-top:2px solid #49351f}
+#decl-bubble,#judge-bubble{position:absolute;z-index:36;transform:translateX(-50%) rotate(-1.2deg);max-width:62%;background-image:linear-gradient(180deg,rgba(255,252,230,.5),transparent 30%),radial-gradient(ellipse at 18% 24%,rgba(101,70,34,.16) 0 1px,transparent 3px),radial-gradient(ellipse at 76% 68%,rgba(92,61,28,.13) 0 1.5px,transparent 4px),radial-gradient(ellipse at 42% 82%,rgba(120,86,42,.10) 0 1px,transparent 3px);background-size:auto,auto,auto,auto;background-color:#e6d3a3;color:#382416;border:2px solid #49351f;border-radius:calc(var(--u)*11);padding:calc(var(--u)*5) calc(var(--u)*13);font-weight:900;font-size:max(15px,calc(var(--u)*18));letter-spacing:.04em;white-space:nowrap;box-shadow:0 3px 0 #54401f,0 10px 16px rgba(5,2,1,.55);pointer-events:none}
+#decl-bubble::before,#judge-bubble::before{content:"";position:absolute;left:50%;top:calc(var(--u)*-8);width:calc(var(--u)*14);height:calc(var(--u)*14);transform:translateX(-50%) rotate(45deg);background:#ecdcb0;border-left:2px solid #49351f;border-top:2px solid #49351f}
 #decl-bubble.from-me::before{top:auto;bottom:calc(var(--u)*-8);transform:translateX(-50%) rotate(225deg)}
-#decl-bubble.pop{animation:bubble-pop .18s ease-out}
+#decl-bubble.pop,#judge-bubble.pop{animation:bubble-pop .18s ease-out}
+/* when another player's call is in a bubble, the central result word steps back */
+body.with-call #reveal-word{font-size:calc(var(--u)*24);opacity:.85;text-shadow:1px 2px #21150d}
 @keyframes bubble-pop{from{transform:translateX(-50%) rotate(-1.2deg) scale(.55);opacity:.4}to{transform:translateX(-50%) rotate(-1.2deg) scale(1);opacity:1}}
 /* ---- pass-chain arrows over the table ---- */
 #chain-svg{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;overflow:visible}
@@ -30,6 +32,30 @@ body.has3d #bottom-row::before{display:none}
 #chain-svg .ch-num{fill:#ffeec2;font-size:10px;font-weight:800;text-anchor:middle}
 #chain-svg .ch-dot{fill:#e8c877;stroke:#241605;stroke-width:1.5}
 #flow-card.slide-in{animation:slide-in .38s cubic-bezier(.18,.72,.25,1) both}
-#reveal-card .cardface{animation:flip-in .48s cubic-bezier(.17,.74,.24,1) both;transform-origin:center}
+#reveal-card .cardface{animation:flip-in .3s ease-out both;transform-origin:center}
 @keyframes slide-in{from{transform:perspective(640px) translateX(-58px) translateY(-10px) rotateY(30deg) rotateX(10deg);opacity:0}65%{transform:perspective(640px) translateX(4px) rotateY(-5deg);opacity:1}to{transform:perspective(640px);opacity:1}}
-@keyframes flip-in{from{transform:perspective(680px) rotateY(112deg) rotateX(12deg) scale(2.1);opacity:.2}to{transform:perspective(680px) rotateY(0) scale(2.1);opacity:1}}
+@keyframes flip-in{from{transform:perspective(680px) rotateY(-14deg) scale(2.04);opacity:.6}to{transform:perspective(680px) rotateY(0) scale(2.1);opacity:1}}
+
+/* ---- PS2-style UI: squared frames, hard bevels, low-res facet textures ----
+   Angular bevels (light top-left / dark bottom-right) and stepped frames
+   replace the soft modern web look. Layout, sizes and tap targets are
+   unchanged; textures come from visual3d.js under body.texui. */
+.btn,.paper-panel,.title-form,.room-players li,.other-chip,#my-front,.hand-group,.overlay-box,.install-box,.popup-box,.rules-body,.cardback,.cardface{border-radius:2px}
+.btn{border:2px solid #241505;box-shadow:inset 2px 2px 0 rgba(255,226,160,.40),inset -2px -2px 0 rgba(10,4,0,.55),0 3px 0 #160d04,0 5px 8px rgba(0,0,0,.45)}
+.paper-panel,.title-form,.room-players li,#my-front,.hand-group,.overlay-box,.install-box,.popup-box,.rules-body{border:2px solid #3a2812;box-shadow:inset 2px 2px 0 rgba(255,246,214,.55),inset -2px -2px 0 rgba(74,50,20,.45),0 4px 10px rgba(0,0,0,.5)}
+.signboard{border-width:calc(var(--u)*4);border-color:#170c04;box-shadow:inset 2px 2px 0 rgba(255,214,140,.28),inset -3px -3px 0 rgba(0,0,0,.5),0 6px 0 #0d0602,0 10px 14px rgba(0,0,0,.55);clip-path:polygon(calc(var(--u)*7) 0,100% 0,100% calc(100% - calc(var(--u)*7)),calc(100% - calc(var(--u)*7)) 100%,0 100%,0 calc(var(--u)*7))}
+#decl-bubble,#judge-bubble{border-radius:3px;box-shadow:inset 2px 2px 0 rgba(255,246,214,.5),inset -2px -2px 0 rgba(74,50,20,.4),0 3px 0 #54401f,0 10px 16px rgba(5,2,1,.55)}
+.cardback,.cardface{box-shadow:inset 1px 1px 0 rgba(255,246,214,.5),inset -2px -2px 0 rgba(74,50,20,.35)}
+#stamp-bar button,.decl-grid button{box-shadow:inset 1px 1px 0 rgba(255,246,214,.5),inset -2px -2px 0 rgba(74,50,20,.35);border-radius:2px}
+.title-form input[type=text],.room-settings select{box-shadow:inset 2px 2px 0 rgba(74,50,20,.35);border-radius:2px}
+#timer-bar{border:1px solid #170c04;box-shadow:inset 1px 1px 0 rgba(0,0,0,.6)}
+/* low-res facet textures (set by visual3d.js); pixelated upscale for the PS2 crunch */
+body.texui .btn{background-image:var(--tex-wood);background-size:150px;image-rendering:pixelated}
+body.texui .btn.primary{background-image:linear-gradient(rgba(40,20,2,.30),rgba(40,20,2,.30)),var(--tex-wood)}
+body.texui .btn.selected{background-image:linear-gradient(rgba(255,220,150,.22),rgba(255,220,150,.22)),var(--tex-wood)}
+body.texui .signboard{background-image:linear-gradient(rgba(24,12,2,.42),rgba(24,12,2,.42)),var(--tex-wood);background-size:auto,170px;image-rendering:pixelated}
+body.texui .paper-panel,body.texui .title-form,body.texui .room-players li,body.texui #my-front,body.texui .hand-group,body.texui .overlay-box,body.texui .install-box,body.texui .popup-box,body.texui .rules-body,body.texui .other-chip,body.texui .mini,body.texui .stamp-pop{background-image:var(--tex-paper);background-size:170px;image-rendering:pixelated}
+body.texui .cardback,body.texui .cardface{background-image:var(--tex-paper);background-size:120px;image-rendering:pixelated}
+body.texui #decl-bubble,body.texui #judge-bubble{background-image:var(--tex-paper);background-size:140px;image-rendering:pixelated}
+body.texui #stamp-bar button,body.texui .decl-grid button{background-image:var(--tex-paper);background-size:110px;image-rendering:pixelated}
+body.texui.has3d .other-chip{background-image:linear-gradient(180deg,rgba(16,9,4,.16),rgba(10,5,2,.60)),var(--tex-dark);background-size:auto,170px}
