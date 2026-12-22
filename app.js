@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.1.2 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.1.2';
+/* ゴキブリポーカー v1.1.3 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.1.3';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -105,6 +105,7 @@ function hostInit() {
     game: null, phase: 'lobby', // lobby|game|over
     deadline: 0, timerKind: null, // 'turn'|'reveal'|'reconnect'
     pausedRemaining: 0, pausedKind: null, disconnectedId: null, reconnectDeadline: 0,
+    stateSeq: 0, // 状態遷移ごとの連番。CPUのターン判定キーの一意性に使う
     stamps: {} // id -> {idx, until}
   };
 }
@@ -122,6 +123,7 @@ function hostMakeView(forId) {
   const hs = hostState;
   const base = {
     phase: hs.phase, code: roomCode, timerSec: hs.timerSec, isHost: forId === myId && isHost,
+    seq: hs.stateSeq,
     members: hs.members.map(m => ({ id: m.id, name: m.name, connected: m.connected })),
     stamps: hs.stamps, myId: forId,
     timeLeft: hs.deadline ? Math.max(0, Math.ceil((hs.deadline - Date.now()) / 1000)) : null,
@@ -180,6 +182,7 @@ function hostStartGame(firstStarterId) {
   if (firstStarterId && ids.indexOf(firstStarterId) >= 0) starterIdx = ids.indexOf(firstStarterId);
   hs.game = L.createGame(ids, Math.random, starterIdx);
   hs.phase = 'game';
+  hs.stateSeq++;
   hostBeginTurnTimer();
   hostBroadcast();
 }
@@ -204,6 +207,7 @@ function hostHandleAction(fromId, msg) {
       return;
     } else return;
   } catch (e) { return; }
+  hs.stateSeq++; // play/judge/pass が成立したら新しい判断ポイントとして連番を進める（peekは早期returnで対象外）
   hostBroadcast();
 }
 function afterResolve() {
@@ -250,6 +254,7 @@ setInterval(() => {
     if (hs.game.phase === 'reveal' || hs.game.phase === 'over') afterResolve();
     else if (hs.game.phase !== before || hs.game.current) hostBeginTurnTimer();
   }
+  hs.stateSeq++; // 時間切れ解決・公開終了も状態遷移として連番を進める
   hostBroadcast();
 }, 500);
 
@@ -278,6 +283,7 @@ function hostOnReconnect(member, conn) {
     if (pk === 'turn' && hs.timerSec > 0 && pr > 0) hostStartTimer('turn', pr / 1000);
     else if (pk === 'reveal' && pr > 0) hostStartTimer('reveal', pr / 1000);
     else hostBeginTurnTimer();
+    hs.stateSeq++; // 再開時は新しい判断ポイントとして扱い、停止中に飲まれた行動も打ち直させる
   }
   hostBroadcast();
 }
@@ -389,7 +395,9 @@ function cpuDecide(v, cpu) {
 function cpuTurnKey(v) {
   if (!v) return '';
   const c = v.current;
-  return [v.phase, v.gamePhase || '', v.starterId || '',
+  // seq（ホストの状態遷移連番）を先頭に入れ、同じ条件のターンが再来しても
+  // 「行動済み」と誤判定しないようにする（v1.1.3: CPU永久停止バグ修正）
+  return ['seq' + (v.seq != null ? v.seq : ''), v.phase, v.gamePhase || '', v.starterId || '',
     c ? [c.from, c.to, c.declared, (c.actors || []).length].join('>') : '',
     v.myHand ? v.myHand.length : 0, v.loser || ''].join('|');
 }
