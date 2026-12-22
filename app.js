@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.3.5 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.3.5';
+/* ゴキブリポーカー v1.3.6 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.3.6';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1437,13 +1437,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!devMode && hostState && hostState.phase === 'lobby') clearCpus();
     render();
   };
-  let emblemTaps = [];
+  /* 隠しコマンド: 紋章を続けて5回タップ/クリックする。
+     v1.3.6: 数え方を「前回から1秒以内の連続タップが5回」に変更した。
+     旧方式（最初のタップから2.5秒以内に5回）は、実機Chromeで通常の
+     速さのシングルクリック5回だと総枠を超えて有効化できず、速い
+     ダブルクリック混じりでしか入らなかった。間隔ベースなら通常の
+     5回タップで確実に入り、ゆっくりした偶然のタップでは入らない */
+  let emblemTaps = 0, emblemLast = 0;
   $('title-emblem').addEventListener('pointerdown', () => {
     const now = Date.now();
-    emblemTaps = emblemTaps.filter(t => now - t < 2500);
-    emblemTaps.push(now);
-    if (emblemTaps.length >= 5) {
-      emblemTaps = [];
+    emblemTaps = (now - emblemLast < 1000) ? emblemTaps + 1 : 1;
+    emblemLast = now;
+    if (emblemTaps >= 5) {
+      emblemTaps = 0;
       setDevMode(!devMode);
       $('title-msg').textContent = devMode ? '開発者モードをONにしました' : '開発者モードをOFFにしました';
     }

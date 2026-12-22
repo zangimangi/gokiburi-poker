@@ -996,3 +996,89 @@ body.texui #flow-text{
   box-shadow:inset 0 1px 0 rgba(255,248,220,.5),calc(var(--u)*2) calc(var(--u)*2) 0 #a68d5c,0 5px 9px rgba(0,0,0,.45);
 }
 .decl-grid button:active,.decl-grid button.selected{box-shadow:inset 0 1px 0 rgba(255,248,220,.4),0 1px 0 #a68d5c,0 0 0 2px #e8c877}
+
+/* ================= v1.3.6 =================
+   Follow-ups from the real-Chrome check of v1.3.4/v1.3.5:
+   (a) the top-right menu buttons, the seat name panels and the
+       flow plaque still read as flat dark parts at real size —
+       they get denser grain, brass inlay lines and stepped
+       undersides (the seat panel keeps its specified translucent
+       black; only its surface quality changes).
+   (b) at very wide, height-limited sizes (1864x861 class) the
+       outer fan cards rotate around a point below the card
+       (transform-origin 50% 135%), so their bottom corners dip
+       below the fan wrap and the type names were clipped by the
+       screen edge; the wrap now reserves the dip depth. On the
+       same sizes my front board could scroll its hand count out
+       of view; the count is now sticky to the board's bottom and
+       the board's rows are smaller on PC.
+   (c) the title emblem's tap target is enlarged (layout-neutral)
+       so the hidden dev-mode command is easy to hit 5 times. */
+
+/* the pause button keeps a margin-left from the old horizontal
+   cluster (v1.3.1); in the vertical column it must align exactly */
+#game-top-right #btn-cpu-pause{margin-left:0}
+
+/* (c) emblem hit area */
+#title-emblem{padding:calc(var(--u)*10);margin:calc(var(--u)*-10);cursor:pointer;position:relative;z-index:2;touch-action:manipulation}
+
+/* (b) fan dip reserve on PC widths (phone widths keep the
+   deliberate lowered fan from v1.3.1/v1.3.2) */
+@media (min-width:1000px){
+  .fan-wrap{padding-bottom:calc(var(--cw,52px)*0.24 + var(--u)*4)}
+  /* my front board: smaller rows so more kinds fit the board, and
+     the hand count stays pinned to the board's bottom edge */
+  #my-front .front-row2 .front-face{width:calc(var(--u)*44);height:calc(var(--u)*56)}
+  #my-front .front-row2 .front-face svg{width:calc(var(--u)*28);height:calc(var(--u)*28)}
+  #my-front .front-row2 .mini-card + .mini-card{margin-left:calc(var(--u)*-30)}
+}
+#my-front .my-hand-count{
+  position:sticky;bottom:0;z-index:1;flex:none;
+  background-color:#2c190b;
+  box-shadow:0 -4px 8px rgba(20,10,3,.45);
+}
+body.texui #my-front .my-hand-count{background-image:var(--tex-wood-dark);background-size:160px}
+
+/* (a) menu buttons: denser grain at button scale, brass inlay,
+   a real underside */
+#game-top-right .btn,#btn-rules-global{
+  border:2px solid #0d0601;
+  box-shadow:inset 0 1px 0 rgba(255,238,190,.55),inset 0 -3px 0 rgba(12,5,0,.5),inset 0 0 0 1px rgba(232,200,119,.38),0 4px 0 #120802,0 7px 10px rgba(0,0,0,.6);
+}
+body.texui #game-top-right .btn,body.texui #btn-rules-global{
+  background-image:linear-gradient(180deg,rgba(255,230,160,.32),rgba(50,26,4,.14) 55%,rgba(14,6,0,.30)),repeating-linear-gradient(90deg,transparent 0 15px,rgba(10,4,0,.32) 15px 16.5px),var(--tex-wood);
+  background-size:auto,auto,64px;
+}
+body.texui #game-top-right #btn-leave-game{
+  background-image:linear-gradient(180deg,rgba(255,190,150,.34),rgba(70,10,0,.16) 55%,rgba(35,3,0,.28)),repeating-linear-gradient(90deg,transparent 0 15px,rgba(30,2,0,.30) 15px 16.5px),linear-gradient(#c0452f,#93301f);
+  background-size:auto,auto,auto;
+}
+#game-top-right .btn svg,#btn-rules-global svg{filter:drop-shadow(0 1px 1px rgba(0,0,0,.8))}
+#game-top-right .btn:active,#btn-rules-global:active{transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,238,190,.4),inset 0 -2px 0 rgba(12,5,0,.5),inset 0 0 0 1px rgba(232,200,119,.3),0 1px 0 #120802,0 3px 5px rgba(0,0,0,.55)}
+
+/* (a) seat name panel: same translucent black (v1.3.3 spec), now
+   with a worn sheen, a stepped hanging-tag shadow and a brass
+   top edge so it reads as a physical tag, not a flat label */
+.seat-name{
+  background-image:linear-gradient(180deg,rgba(255,246,214,.10),rgba(255,246,214,0) 45%,rgba(0,0,0,.18));
+  box-shadow:inset 0 1px 0 rgba(255,246,214,.22),inset 0 -1px 0 rgba(0,0,0,.5),0 3px 0 rgba(12,6,2,.55),0 7px 10px rgba(0,0,0,.5);
+}
+.seat-name.turn{background-image:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 45%,rgba(0,0,0,.16))}
+
+/* (a) flow plaque: thicker board, iron edge lines top and bottom */
+#flow-text,body.has3d #flow-text{
+  border:3px solid #140a03;
+  padding:calc(var(--u)*4) calc(var(--u)*13);
+  box-shadow:inset 0 1px 0 rgba(255,226,160,.28),inset 0 -3px 0 rgba(0,0,0,.5),0 5px 0 #100702,0 9px 13px rgba(0,0,0,.55);
+}
+body.texui #flow-text{
+  background-image:
+    radial-gradient(circle,#c9a86a 0 1.8px,#140a03 2.6px,transparent 4px),
+    radial-gradient(circle,#c9a86a 0 1.8px,#140a03 2.6px,transparent 4px),
+    linear-gradient(180deg,rgba(16,10,5,.85) 0 2px,transparent 2px),
+    linear-gradient(0deg,rgba(16,10,5,.85) 0 2px,transparent 2px),
+    var(--tex-wood-dark);
+  background-size:16px 100%,16px 100%,100% 100%,100% 100%,150px;
+  background-position:2px 0,calc(100% - 2px) 0,0 0,0 0,0 0;
+  background-repeat:no-repeat,no-repeat,no-repeat,no-repeat,repeat;
+}

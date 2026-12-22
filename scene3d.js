@@ -1,4 +1,4 @@
-/* ゴキブリポーカー v1.3.5 — real low-poly 3D background (Three.js r128).
+/* ゴキブリポーカー v1.3.6 — real low-poly 3D background (Three.js r128).
    A dirty hut interior rendered at low internal resolution with vertex
    snapping, flat-shaded primitive-built figures seated around a table.
    DOM UI stays on top; this layer never intercepts input. */
@@ -234,13 +234,11 @@
   tableGroup.add(mesh(new THREE.CylinderGeometry(0.42, 0.62, 0.85, 8), darkWoodMat, 0, 0.45, 0, true, true));
   var baseDisc = mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.1, 10), darkWoodMat, 0, 0.05, 0, false, true);
   baseDisc.scale.set(1, 1, 0.62); tableGroup.add(baseDisc);
-  /* scattered face-down cards + a bottle on the table */
-  var cardMat = lam({ color: 0x8c4a3a });
-  var cardMat2 = lam({ color: 0xd8c49a });
-  [[-0.9, 0.35, 0.4], [1.15, -0.3, -0.7], [0.3, 0.75, 1.9], [-1.5, -0.5, 2.6], [1.7, 0.45, 0.2]].forEach(function (p, i) {
-    var cd = mesh(new THREE.BoxGeometry(0.34, 0.014, 0.48), i % 2 ? cardMat2 : cardMat, p[0], TABLE.topY + 0.008, p[1], true, true);
-    cd.rotation.y = p[2]; tableGroup.add(cd);
-  });
+  /* a bottle on the table. (v1.3.6: the five scattered face-down
+     card props that used to sit here were removed — they are not in
+     the spec, and at game size they read as faint card-shaped marks
+     left on the table that could be mistaken for the current card.
+     The only card on the table is now the live #table-card.) */
   var tb = mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.4, 7), lam({ map: clothTex, color: 0x2e4a26 }), -1.85, TABLE.topY + 0.2, -0.75, true, false);
   tableGroup.add(tb);
   tableGroup.position.set(TABLE.x, 0, TABLE.z);
@@ -344,11 +342,13 @@
       fo.add(mesh(new THREE.BoxGeometry(0.085, 0.035, 0.15), skin, 0, -0.38, 0.03, true, false));
       up.add(fo); torso.add(up);
     });
-    /* fan of cards held at chest */
+    /* fan of cards held at chest (cardBack was the shared reddish
+       card material also used by the removed table props) */
     var fanPaper = lam({ color: 0xa8905e });
+    var cardBack = lam({ color: 0x8c4a3a });
     var fan = new THREE.Group(); fan.position.set(0.02, 0.24, 0.4); fan.rotation.x = -0.72;
     [-0.3, 0, 0.3].forEach(function (a, i) {
-      var cd = mesh(new THREE.BoxGeometry(0.15, 0.21, 0.012), i === 1 ? fanPaper : cardMat, 0, 0, 0, true, false);
+      var cd = mesh(new THREE.BoxGeometry(0.15, 0.21, 0.012), i === 1 ? fanPaper : cardBack, 0, 0, 0, true, false);
       cd.rotation.z = a; cd.position.x = Math.sin(a) * 0.07; cd.position.y = Math.abs(a) * -0.03;
       fan.add(cd);
     });
