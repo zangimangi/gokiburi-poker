@@ -1,5 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.1.1 - PeerJS ホスト権威クライアント */
+/* ゴキブリポーカー v1.1.2 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.1.2';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -33,7 +34,7 @@ function cardFaceHtml(type) { return '<div class="cardface">' + svgFor(type) + '
 
 /* ---------- 保存 ---------- */
 const SAVE_KEY = 'gokiburi-poker-v1';
-let saved = { name: '', se: true, bgm: true, token: '', timer: 30 };
+let saved = { name: '', se: true, bgm: true, token: '', timer: 30, room: '' };
 try {
   const raw = localStorage.getItem(SAVE_KEY);
   if (raw) saved = Object.assign(saved, JSON.parse(raw));
@@ -103,7 +104,7 @@ function hostInit() {
     timerSec: saved.timer,
     game: null, phase: 'lobby', // lobby|game|over
     deadline: 0, timerKind: null, // 'turn'|'reveal'|'reconnect'
-    pausedRemaining: 0, disconnectedId: null, reconnectDeadline: 0,
+    pausedRemaining: 0, pausedKind: null, disconnectedId: null, reconnectDeadline: 0,
     stamps: {} // id -> {idx, until}
   };
 }
@@ -256,7 +257,11 @@ function hostOnDisconnect(member) {
   const hs = hostState;
   member.connected = false;
   if (hs.phase === 'game' && hs.game) {
-    // 制限時間を止めて60秒待つ
+    // 制限時間を止めて60秒待つ。再開時は全量ではなく残り時間から再開する
+    if ((hs.timerKind === 'turn' || hs.timerKind === 'reveal') && hs.deadline) {
+      hs.pausedRemaining = Math.max(0, hs.deadline - Date.now());
+      hs.pausedKind = hs.timerKind;
+    } else { hs.pausedRemaining = 0; hs.pausedKind = null; }
     hs.disconnectedId = member.id;
     hostStartTimer('reconnect', 0);
   }
@@ -266,8 +271,13 @@ function hostOnReconnect(member, conn) {
   const hs = hostState;
   member.conn = conn; member.connected = true;
   if (hs.timerKind === 'reconnect' && hs.disconnectedId === member.id) {
-    hs.disconnectedId = null; hostClearTimer();
-    hostBeginTurnTimer(); // 現在フェーズのタイマーを張り直して再開
+    hs.disconnectedId = null;
+    const pk = hs.pausedKind, pr = hs.pausedRemaining;
+    hs.pausedKind = null; hs.pausedRemaining = 0;
+    hostClearTimer();
+    if (pk === 'turn' && hs.timerSec > 0 && pr > 0) hostStartTimer('turn', pr / 1000);
+    else if (pk === 'reveal' && pr > 0) hostStartTimer('reveal', pr / 1000);
+    else hostBeginTurnTimer();
   }
   hostBroadcast();
 }
@@ -336,7 +346,8 @@ function hostStamp(playerId, idx) {
 let devMode = false;
 const cpus = {}; // id -> {id, name, conn, view, pendingKey, actedKey, timer}
 
-function cpuDecide(v, cpuId) {
+function cpuDecide(v, cpu) {
+  const cpuId = cpu.id;
   if (!v || v.phase !== 'game' || !v.players) return null;
   if (v.gamePhase === 'play' && v.starterId === cpuId) {
     const hand = v.myHand || [];
@@ -350,11 +361,23 @@ function cpuDecide(v, cpuId) {
     return { t: 'play', card: card, to: to, declared: declared };
   }
   if (v.gamePhase === 'decide' && v.current && v.current.to === cpuId) {
-    if (v.current.canPass && Math.random() < 0.45) {
+    // ターンごとに方針を1回だけ決める（回すか／判定か、回すなら中を見るか）
+    const key = cpuTurnKey(v);
+    if (cpu.planKey !== key) {
+      cpu.planKey = key;
+      cpu.planPass = !!(v.current.canPass && (v.current.allowedTargets || []).length && Math.random() < 0.45);
+      cpu.peekFirst = cpu.planPass && Math.random() < 0.6;
+      cpu.peekDone = false; cpu.peekedCard = null;
+    }
+    if (cpu.planPass) {
+      // 中を見る場合は、まず peek だけ送る（行動権は消費しない。結果が届いたら回す）
+      if (cpu.peekFirst && !cpu.peekDone) return { t: 'peek' };
       const targets = v.current.allowedTargets || [];
       if (targets.length) {
         const to = targets[Math.floor(Math.random() * targets.length)];
-        const declared = Math.random() < 0.5 ? v.current.declared : L.TYPES[Math.floor(Math.random() * L.TYPES.length)];
+        // 中を見た場合は、見た種類をそのまま宣言する（本当）ことが多い
+        const declared = (cpu.peekedCard && Math.random() < 0.7) ? cpu.peekedCard
+          : (Math.random() < 0.5 ? v.current.declared : L.TYPES[Math.floor(Math.random() * L.TYPES.length)]);
         return { t: 'pass', to: to, declared: declared };
       }
     }
@@ -372,11 +395,15 @@ function cpuTurnKey(v) {
 }
 function cpuReceive(cpu, msg) {
   if (msg && msg.t === 'view') { cpu.view = msg.view; cpuSchedule(cpu); }
+  else if (msg && msg.t === 'peekResult') {
+    cpu.peekedCard = msg.card; cpu.peekDone = true;
+    cpuSchedule(cpu);
+  }
 }
 function cpuSchedule(cpu) {
   const v = cpu.view;
   if (!v || v.phase !== 'game') return;
-  if (!cpuDecide(v, cpu.id)) return;
+  if (!cpuDecide(v, cpu)) return;
   const key = cpuTurnKey(v);
   if (cpu.actedKey === key || cpu.pendingKey === key) return;
   cpu.pendingKey = key;
@@ -387,8 +414,13 @@ function cpuSchedule(cpu) {
     // 発火時点で最新のビューから打ち直し、状態が変わっていたら見送る
     const fresh = cpu.view;
     if (!fresh || cpuTurnKey(fresh) !== key) return;
-    const action = cpuDecide(fresh, cpu.id);
+    const action = cpuDecide(fresh, cpu);
     if (!action) return;
+    if (action.t === 'peek') {
+      // peek は行動権を消費しない。peekResult が届いたら cpuReceive 経由で打ち直す
+      hostOnGuestMessage(cpu.conn, { t: 'action', action: action });
+      return;
+    }
     cpu.actedKey = key;
     hostOnGuestMessage(cpu.conn, { t: 'action', action: action });
   }, delay);
@@ -399,7 +431,8 @@ function addCpu() {
   const n = Object.keys(cpus).length + 1;
   const cpu = {
     id: 'cpu-' + n + '-' + Math.random().toString(36).slice(2, 6),
-    name: 'CPU' + n, view: null, pendingKey: null, actedKey: null, timer: null
+    name: 'CPU' + n, view: null, pendingKey: null, actedKey: null, timer: null,
+    planKey: null, planPass: false, peekFirst: false, peekDone: false, peekedCard: null
   };
   cpu.conn = { send: msg => cpuReceive(cpu, msg), close: () => {} };
   cpus[cpu.id] = cpu;
@@ -419,16 +452,30 @@ function clearCpus() { Object.keys(cpus).slice().forEach(removeCpu); }
 /* ================= ゲスト ================= */
 const JOIN_TIMEOUT_MS = 15000;
 let joinAttempt = 0, joinTimer = null;
+let guestSession = false; // 一度入室が成立したか（自動再接続の対象判定）
 function cleanupGuestPeer() {
   if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; }
   if (hostConn) { try { hostConn.close(); } catch (e) { /* ignore */ } hostConn = null; }
   if (peer && !isHost) { try { peer.destroy(); } catch (e) { /* ignore */ } peer = null; }
+}
+function applyGuestView(v) {
+  view = v;
+  if (view.phase === 'lobby') show('screen-room');
+  if (view.phase === 'game' || view.phase === 'over') show('screen-game');
+  render();
+}
+function handleGuestAux(msg) {
+  if (msg.t === 'hostLeft') showGameInvalid('ホストが退室したため、このゲームは無効になりました。');
+  else if (msg.t === 'peekResult') onPeekResult(msg);
+  else if (msg.t === 'se') playSe(msg.kind);
 }
 function joinRoom(code) {
   ensureAudio();
   if (typeof Peer === 'undefined') { $('title-msg').textContent = '通信ライブラリを読み込めませんでした。'; return; }
   const attempt = ++joinAttempt;
   roomCode = normalizeCode(code); isHost = false;
+  stopGuestReconnect();
+  guestSession = false;
   cleanupGuestPeer();
   let joined = false;
   const isCurrent = () => attempt === joinAttempt;
@@ -451,29 +498,24 @@ function joinRoom(code) {
     });
     hostConn.on('data', msg => {
       if (!isCurrent()) return;
-      if (msg.t === 'view') {
-        const wasPhase = view && view.phase;
-        view = msg.view;
-        if (view.phase === 'lobby' && wasPhase !== 'lobby') show('screen-room');
-        if (view.phase === 'game' || view.phase === 'over') show('screen-game');
-        if (view.phase === 'lobby') show('screen-room');
-        render();
-      } else if (msg.t === 'joined') {
+      if (msg.t === 'view') applyGuestView(msg.view);
+      else if (msg.t === 'joined') {
         joined = true;
+        guestSession = true;
+        saved.room = roomCode; persist(); // 自動再接続のためにルームコードを保持する
         if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; }
         enterRoom();
       }
       else if (msg.t === 'joinError') { joined = true; failJoinSilent(msg.message); }
-      else if (msg.t === 'hostLeft') showGameInvalid('ホストが退室したため、このゲームは無効になりました。');
-      else if (msg.t === 'peekResult') onPeekResult(msg);
-      else if (msg.t === 'se') playSe(msg.kind);
+      else handleGuestAux(msg);
     });
     hostConn.on('error', err => {
       failJoin('接続エラーが発生しました（' + (err && err.type ? err.type : 'unknown') + '）。通信環境を確認して、もう一度お試しください。');
     });
     hostConn.on('iceStateChanged', state => {
-      if (state === 'failed') failJoin('相手と接続できませんでした。通信環境（Wi-Fi／モバイル回線）を確認して、もう一度お試しください。');
-      else if (state === 'disconnected' && !joined) { /* 一時的な切断はタイムアウト判定に任せる */ }
+      if (state !== 'failed') return;
+      if (!joined) failJoin('相手と接続できませんでした。通信環境（Wi-Fi／モバイル回線）を確認して、もう一度お試しください。');
+      else onHostGone();
     });
     hostConn.on('close', () => {
       if (!joined) failJoin('接続が切れました。もう一度お試しください。');
@@ -495,7 +537,77 @@ function joinRoom(code) {
   }
 }
 function onHostGone() {
+  // 入室が成立していた場合は、60秒窓の間は自動再接続を試みる（コード再入力なし）
+  if (guestSession && roomCode) { startGuestReconnect(); return; }
   showGameInvalid('ホストとの接続が切れたため、このゲームは無効になりました。');
+}
+
+/* ---------- ゲスト側の自動再接続（60秒窓） ---------- */
+let reconnecting = false, guestReconnectMs = 60000;
+let reconnectEndAt = 0, reconnectNextAt = 0, reconnectTimerId = null;
+function startGuestReconnect() {
+  if (reconnecting) return;
+  if (!roomCode) { showGameInvalid('ホストとの接続が切れたため、このゲームは無効になりました。'); return; }
+  reconnecting = true;
+  reconnectEndAt = Date.now() + guestReconnectMs;
+  reconnectNextAt = 0;
+  showReconnectOverlay();
+  reconnectTimerId = setInterval(guestReconnectTick, 250);
+}
+function guestReconnectTick() {
+  if (!reconnecting) return;
+  const now = Date.now();
+  if (now >= reconnectEndAt) { failGuestReconnect(); return; }
+  showReconnectOverlay();
+  if (now >= reconnectNextAt) {
+    reconnectNextAt = now + 4000;
+    attemptGuestReconnect();
+  }
+}
+function showReconnectOverlay() {
+  const left = Math.max(0, Math.ceil((reconnectEndAt - Date.now()) / 1000));
+  $('wait-text').textContent = '接続が切れました。再接続しています… 残り ' + left + '秒';
+  $('wait-overlay').classList.remove('hidden');
+}
+function stopGuestReconnect() {
+  reconnecting = false;
+  if (reconnectTimerId) { clearInterval(reconnectTimerId); reconnectTimerId = null; }
+}
+function failGuestReconnect() {
+  stopGuestReconnect();
+  guestSession = false;
+  saved.room = ''; persist();
+  if (view && view.phase === 'lobby') { location.href = location.pathname; return; }
+  showGameInvalid('ホストとの接続が切れたため、このゲームは無効になりました。');
+}
+function attemptGuestReconnect() {
+  if (typeof Peer === 'undefined') return;
+  if (peer) { try { peer.destroy(); } catch (e) { /* ignore */ } peer = null; }
+  const p = new Peer();
+  peer = p;
+  p.on('open', () => {
+    if (!reconnecting) return;
+    const conn = p.connect(peerIdFor(roomCode), { reliable: true });
+    hostConn = conn;
+    conn.on('open', () => {
+      if (reconnecting) conn.send({ t: 'join', token: myId, name: saved.name || 'ゲスト' });
+    });
+    conn.on('data', msg => {
+      if (msg.t === 'view') {
+        // 復帰成功。ホスト側はトークン照合でメンバーを復元し、状態を再送してくる
+        const wasReconnecting = reconnecting;
+        stopGuestReconnect();
+        if (wasReconnecting) $('wait-overlay').classList.add('hidden');
+        applyGuestView(msg.view);
+      } else if (msg.t === 'joinError') {
+        failGuestReconnect();
+        $('title-msg').textContent = msg.message;
+      } else handleGuestAux(msg);
+    });
+    conn.on('close', () => { /* 次のリトライに任せる */ });
+    conn.on('error', () => { /* 次のリトライに任せる */ });
+  });
+  p.on('error', () => { /* 次のリトライに任せる */ });
 }
 function sendAction(action) {
   ensureAudio();
@@ -636,10 +748,7 @@ function renderGame() {
       sp.className = 'stamp-pop'; sp.innerHTML = STAMP_ART[st.idx];
       div.appendChild(sp);
     }
-    div.addEventListener('pointerdown', () => {
-      if (sel.mode === 'pass' && v.current && v.current.allowedTargets.includes(p.id)) { sel.target=p.id; renderGame(); }
-      else openFront(p);
-    });
+    div.addEventListener('pointerdown', () => { openFront(p); });
     others.appendChild(div);
   });
   }
@@ -743,8 +852,8 @@ function renderGame() {
   if (v.reconnectLeft != null) {
     $('wait-text').textContent = (v.disconnectedName || 'プレイヤー') + ' の再接続を待っています… 残り ' + v.reconnectLeft + '秒';
     wo.classList.remove('hidden');
-  } else if (!invalidShown) wo.classList.add('hidden');
-  /* invalidShown 中（無効通知の表示中）は、定期再描画でメッセージを消さない */
+  } else if (!invalidShown && !reconnecting) wo.classList.add('hidden');
+  /* invalidShown 中（無効通知の表示中）と reconnecting 中（再接続表示中）は、定期再描画でメッセージを消さない */
   /* 結果 */
   const ro = $('result-overlay');
   if (v.phase === 'over' && v.loser) {
@@ -772,19 +881,91 @@ function openPlayDeclare(cardType) {
   popupGuard = Date.now(); $('play-popup').classList.remove('hidden');
   body.querySelectorAll('[data-decl]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); playStep.declared = b.dataset.decl; sel.declared = playStep.declared; playSe('select'); openPlayTarget(); }));
 }
+/* 相手選択ポップアップの行（出す／回す共通）。場の種類別カウントをチップで明示する */
+function buildTargetRow(p, onPick) {
+  const counts = {}; (p.front || []).forEach(t => counts[t] = (counts[t] || 0) + 1);
+  const kinds = Object.keys(counts).length, danger = Object.values(counts).some(n => n >= 3) || kinds >= 7;
+  const row = document.createElement('div'); row.className = 'play-target-row' + (danger ? ' danger' : '');
+  const chips = L.TYPES.filter(t => counts[t]).map(t =>
+    '<span class="mini' + ((counts[t] >= 3 || kinds >= 7) ? ' danger' : '') + '">' + svgFor(t) + '×' + counts[t] + '</span>').join('');
+  row.innerHTML = '<span class="nm" style="--pc:' + PLAYER_COLORS[Math.max(0, view.players.findIndex(x => x.id === p.id)) % PLAYER_COLORS.length] + '"></span><span>手札 ' + p.handCount + '枚</span><span class="front-counts">場 ' + (chips || '<span class="mini">なし</span>') + '</span>';
+  row.querySelector('.nm').textContent = p.name;
+  row.addEventListener('pointerdown', () => onPick(p));
+  return row;
+}
 function openPlayTarget() {
   $('play-popup-title').textContent = '誰に渡しますか'; const body = $('play-popup-body'); body.innerHTML = '';
   view.players.filter(p => p.id !== view.myId).forEach(p => {
-    const counts = {}; (p.front || []).forEach(t => counts[t] = (counts[t] || 0) + 1);
-    const kinds = Object.keys(counts).length, danger = Object.values(counts).some(n => n >= 3) || kinds >= 7;
-    const row = document.createElement('div'); row.className = 'play-target-row' + (danger ? ' danger' : '');
-    /* 場の種類別カウントを種類ごとのチップで明示する（場が空なら「場：なし」と出す） */
-    const chips = L.TYPES.filter(t => counts[t]).map(t =>
-      '<span class="mini' + ((counts[t] >= 3 || kinds >= 7) ? ' danger' : '') + '">' + svgFor(t) + '×' + counts[t] + '</span>').join('');
-    row.innerHTML = '<span class="nm" style="--pc:' + PLAYER_COLORS[Math.max(0, view.players.findIndex(x => x.id === p.id)) % PLAYER_COLORS.length] + '"></span><span>手札 ' + p.handCount + '枚</span><span class="front-counts">場 ' + (chips || '<span class="mini">なし</span>') + '</span>';
-    row.querySelector('.nm').textContent = p.name;
-    row.addEventListener('pointerdown', () => { sendAction({t:'play', card:playStep.card, to:p.id, declared:playStep.declared}); playSe('pass'); $('play-popup').classList.add('hidden'); resetSel(); }); body.appendChild(row);
+    body.appendChild(buildTargetRow(p, picked => {
+      sendAction({ t: 'play', card: playStep.card, to: picked.id, declared: playStep.declared });
+      playSe('pass'); $('play-popup').classList.add('hidden'); resetSel();
+    }));
   });
+}
+
+/* ---------- 回すフロー（出す操作と同じポップアップ連鎖に統一） ----------
+   ①中を見るか選ぶ → ②宣言を選ぶ → ③渡す相手を選ぶ（タップで確定） */
+let passStep = null;
+function openPassPopup() {
+  if (!view || !view.current) return;
+  passStep = { stage: 'peek', peeked: null, declared: view.current.declared };
+  popupGuard = Date.now();
+  renderPassPopup();
+  $('play-popup').classList.remove('hidden');
+}
+function renderPassPopup() {
+  if (!passStep) return;
+  const body = $('play-popup-body');
+  if (passStep.stage === 'peek') {
+    $('play-popup-title').textContent = 'カードを回します';
+    body.innerHTML = '<div class="pass-peek-btns"><button id="pass-see" class="btn">中を見る</button><button id="pass-blind" class="btn">見ずに回す</button></div>';
+    $('pass-see').addEventListener('pointerdown', () => {
+      if (isHost) {
+        passStep.peeked = hostState.game.current.card;
+        sel.peeked = passStep.peeked;
+        if (passStep.declared === view.current.declared) passStep.declared = passStep.peeked;
+        passStep.stage = 'declare';
+        renderPassPopup(); renderGame();
+      } else {
+        passStep.stage = 'peeking';
+        renderPassPopup();
+        sendAction({ t: 'peek' }); // 結果は onPeekResult で受けて宣言ステップへ進む
+      }
+    });
+    $('pass-blind').addEventListener('pointerdown', () => { passStep.stage = 'declare'; renderPassPopup(); });
+    return;
+  }
+  if (passStep.stage === 'peeking') {
+    $('play-popup-title').textContent = 'カードを回します';
+    body.innerHTML = '<div class="panel-label">確認中…</div>';
+    return;
+  }
+  if (passStep.stage === 'declare') {
+    $('play-popup-title').textContent = '何と宣言して回しますか';
+    let info = '';
+    if (passStep.peeked) info = '<div class="play-card-info"><span>中身</span>' + cardFaceHtml(passStep.peeked) + '<span class="play-card-name">' + L.TYPE_NAMES[passStep.peeked] + '</span></div>';
+    body.innerHTML = info + declGridHtml(passStep.declared);
+    body.querySelectorAll('[data-decl]').forEach(b => b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      passStep.declared = b.dataset.decl; playSe('select');
+      passStep.stage = 'target'; renderPassPopup();
+    }));
+    return;
+  }
+  if (passStep.stage === 'target') {
+    $('play-popup-title').textContent = '誰に回しますか';
+    body.innerHTML = '';
+    (view.current.allowedTargets || []).forEach(tid => {
+      const p = view.players.find(x => x.id === tid);
+      if (!p) return;
+      body.appendChild(buildTargetRow(p, picked => {
+        sendAction({ t: 'pass', to: picked.id, declared: passStep.declared });
+        playSe('pass');
+        $('play-popup').classList.add('hidden');
+        passStep = null; resetSel();
+      }));
+    });
+  }
 }
 
 function isMyPlayTurn() {
@@ -809,70 +990,39 @@ function renderActionPanel() {
   /* 差分化: 状態が変わらない再描画ではボタン類を作り直さない。
      ボタンの反応も click ではなく pointerdown で受ける（項目1の対策） */
   let apSig;
-  if (isMyPlayTurn() && sel.mode === 'play') apSig = 'play-label';
-  else if (isMyDecideTurn() && sel.mode === 'play') apSig = 'decide|' + (v.current.canPass ? 1 : 0);
-  else if (isMyDecideTurn() && sel.mode === 'pass') apSig = 'pass|' + sel.peekChoice + '|' + (sel.peeked || '') + '|' + sel.declared + '|' + (sel.target || '');
+  if (isMyPlayTurn()) apSig = 'play-label';
+  else if (isMyDecideTurn()) apSig = 'decide|' + (v.current.canPass ? 1 : 0);
   else apSig = 'idle|' + v.gamePhase;
   if (!regionChanged('action', apSig)) return;
-  if (isMyPlayTurn() && sel.mode === 'play') {
+  if (isMyPlayTurn()) {
     ap.innerHTML = '<div class="panel-label">手札からカードを選んでください</div>';
     return;
   }
   if (isMyDecideTurn()) {
-    if (sel.mode === 'play') {
-      const canPass = v.current.canPass;
-      ap.innerHTML = '<div class="panel-label">宣言は本当か嘘か、または回す</div>' +
-        '<button id="act-true" class="btn primary">本当</button>' +
-        '<button id="act-false" class="btn primary">嘘</button>' +
-        (canPass ? '<button id="act-pass" class="btn">回す</button>' : '<div class="panel-label">回せる相手がいないため判定必須</div>');
-      $('act-true').addEventListener('pointerdown', () => { sendAction({ t: 'judge', claimTrue: true }); resetSel(); });
-      $('act-false').addEventListener('pointerdown', () => { sendAction({ t: 'judge', claimTrue: false }); resetSel(); });
-      const pb = $('act-pass');
-      if (pb) pb.addEventListener('pointerdown', () => { sel.mode = 'pass'; sel.target = null; sel.declared = v.current.declared; renderGame(); });
-      return;
-    }
-    if (sel.mode === 'pass') {
-      let h = '<div class="panel-label">回す：中を見るか選んでください</div>';
-      if (sel.peekChoice === null) {
-        h += '<button id="act-peek" class="btn">中を見る</button><button id="act-nopeek" class="btn">見ずに回す</button>';
-      } else {
-        if (sel.peekChoice === 'see' && sel.peeked) {
-          h += '<div class="panel-label">中身は「' + L.TYPE_NAMES[sel.peeked] + '」でした</div>';
-        } else if (sel.peekChoice === 'see') {
-          h += '<div class="panel-label">確認中…</div>';
-        } else {
-          h += '<div class="panel-label">見ずに回します</div>';
-        }
-        h += '<div class="panel-label">渡す相手（上段タップ）と宣言</div>' + declGridHtml(sel.declared) +
-          '<button id="act-pass-send" class="btn primary" ' + (sel.target ? '' : 'disabled') + '>回す</button>' +
-          '<button id="act-pass-cancel" class="btn small">やめる</button>';
-      }
-      ap.innerHTML = h;
-      const pk = $('act-peek'), np = $('act-nopeek');
-      if (pk) pk.addEventListener('pointerdown', () => {
-        sel.peekChoice = 'see';
-        if (isHost) { sel.peeked = hostState.game.current.card; renderGame(); }
-        else sendAction({ t: 'peek' });
-        renderGame();
-      });
-      if (np) np.addEventListener('pointerdown', () => { sel.peekChoice = 'blind'; renderGame(); });
-      ap.querySelectorAll('[data-decl]').forEach(b => b.addEventListener('pointerdown', () => { sel.declared = b.getAttribute('data-decl'); renderGame(); }));
-      const ps = $('act-pass-send');
-      if (ps) ps.addEventListener('pointerdown', () => {
-        sendAction({ t: 'pass', to: sel.target, declared: sel.declared });
-        playSe('pass'); resetSel();
-      });
-      const pc = $('act-pass-cancel');
-      if (pc) pc.addEventListener('pointerdown', () => { resetSel(); renderGame(); });
-      return;
-    }
+    const canPass = v.current.canPass;
+    ap.innerHTML = '<div class="panel-label">宣言は本当か嘘か、または回す</div>' +
+      '<button id="act-true" class="btn primary">本当</button>' +
+      '<button id="act-false" class="btn primary">嘘</button>' +
+      (canPass ? '<button id="act-pass" class="btn">回す</button>' : '<div class="panel-label">回せる相手がいないため判定必須</div>');
+    $('act-true').addEventListener('pointerdown', () => { sendAction({ t: 'judge', claimTrue: true }); resetSel(); });
+    $('act-false').addEventListener('pointerdown', () => { sendAction({ t: 'judge', claimTrue: false }); resetSel(); });
+    const pb = $('act-pass');
+    if (pb) pb.addEventListener('pointerdown', () => { openPassPopup(); });
+    return;
   }
   ap.innerHTML = '<div class="panel-label">' + (v.gamePhase === 'reveal' ? '公開中…' : '他のプレイヤーの番です') + '</div>';
 }
 
 function onPeekResult(msg) {
   sel.peeked = msg.card;
-  if (sel.declared === (view && view.current ? view.current.declared : null)) sel.declared = msg.card;
+  if (passStep && passStep.stage === 'peeking') {
+    passStep.peeked = msg.card;
+    if (passStep.declared === (view && view.current ? view.current.declared : null)) passStep.declared = msg.card;
+    passStep.stage = 'declare';
+    renderPassPopup();
+    renderGame();
+    return;
+  }
   renderGame();
 }
 
@@ -902,6 +1052,9 @@ function openLeavePopup() {
 }
 function doLeave() {
   $('leave-popup').classList.add('hidden');
+  saved.room = ''; persist(); // 意図的な退室では自動再接続の対象から外す
+  guestSession = false;
+  stopGuestReconnect();
   if (isHost && hostState) {
     // ホスト退室はゲーム即無効。残ったゲストへ先に通知する
     hostState.members.forEach(m => {
@@ -958,12 +1111,31 @@ async function onInstallClick() {
   $('install-sheet').classList.remove('hidden');
 }
 
+/* ---------- バージョン不一致の検出 ----------
+   起動時と復帰時に、キャッシュを避けて version.json を取得し、
+   実行中の版と食い違えば再読み込みを促す（ホーム画面版の旧版残り対策） */
+function checkLatestVersion() {
+  if (typeof fetch !== 'function') return;
+  fetch('version.json?ts=' + Date.now(), { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(j => {
+      if (j && j.version && j.version !== APP_VERSION) {
+        $('update-text').textContent = '新しいバージョン（v' + j.version + '）があります。再読み込みしてください。';
+        $('update-banner').classList.remove('hidden');
+      }
+    })
+    .catch(() => { /* 取得できない場合は何もしない */ });
+}
+
 /* ================= 初期化 ================= */
 document.addEventListener('DOMContentLoaded', () => {
+  checkLatestVersion();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkLatestVersion(); });
+  $('btn-update-reload').addEventListener('click', () => location.reload());
   $('front-popup-close').addEventListener('click', () => $('front-popup').classList.add('hidden'));
   $('front-popup').addEventListener('click', e => { if (e.target === $('front-popup') && Date.now() - popupGuard > 400) $('front-popup').classList.add('hidden'); });
-  $('play-popup-close').addEventListener('click', () => { $('play-popup').classList.add('hidden'); resetSel(); renderGame(); });
-  $('play-popup').addEventListener('click', e => { if (e.target === $('play-popup') && Date.now() - popupGuard > 400) { $('play-popup').classList.add('hidden'); resetSel(); renderGame(); } });
+  $('play-popup-close').addEventListener('click', () => { $('play-popup').classList.add('hidden'); passStep = null; resetSel(); renderGame(); });
+  $('play-popup').addEventListener('click', e => { if (e.target === $('play-popup') && Date.now() - popupGuard > 400) { $('play-popup').classList.add('hidden'); passStep = null; resetSel(); renderGame(); } });
   $('btn-leave-confirm').addEventListener('click', doLeave);
   $('btn-leave-cancel').addEventListener('click', () => $('leave-popup').classList.add('hidden'));
   $('leave-popup').addEventListener('click', e => { if (e.target === $('leave-popup') && Date.now() - popupGuard > 400) $('leave-popup').classList.add('hidden'); });
@@ -1031,7 +1203,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btn-start').addEventListener('click', () => {
     if (isHost && hostState) { show('screen-game'); hostStartGame(); }
   });
-  $('btn-leave-room').addEventListener('click', () => location.href = location.pathname);
+  $('btn-leave-room').addEventListener('click', () => { saved.room = ''; persist(); location.href = location.pathname; });
   $('btn-back-room').addEventListener('click', () => {
     if (isHost && hostState) { hostState.game = null; hostState.phase = 'lobby'; hostClearTimer(); hostBroadcast(); }
     show('screen-room');

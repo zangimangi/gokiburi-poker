@@ -47,3 +47,7 @@ body.dev-on #others-row{margin-left:calc(var(--u)*124)}
 .front-counts{display:inline-flex;gap:3px;flex-wrap:wrap;align-items:center}
 .play-target-row{flex-wrap:wrap}
 #leave-popup-title{font-weight:bold;margin-bottom:8px}
+
+/* --- v1.1.2: 更新バナー／回すポップアップのボタン並び --- */
+#update-banner{position:fixed;top:calc(var(--u)*8);left:50%;transform:translateX(-50%);z-index:90;background:#e0cd9e;color:#33241a;border:2px solid #49351f;box-shadow:0 5px 12px #100a06;padding:calc(var(--u)*6) calc(var(--u)*10);display:flex;gap:10px;align-items:center;font-size:max(12px,calc(var(--u)*13));font-weight:700;max-width:92vw}
+.pass-peek-btns{display:flex;gap:10px;justify-content:center}
