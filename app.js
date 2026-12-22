@@ -1,5 +1,5 @@
 'use strict';
-/* ゴキブリポーカー v1.0.3 - PeerJS ホスト権威クライアント */
+/* ゴキブリポーカー v1.0.4 - PeerJS ホスト権威クライアント */
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -19,6 +19,7 @@ const STAMP_ART = [
   '<svg viewBox="0 0 48 48" aria-label="うんち"><circle cx="24" cy="24" r="21" fill="#e0cd9e" stroke="#4a3220" stroke-width="2.5"/><path d="M24 9 Q29 14 27 18 Q36 20 35 27 Q34 30 31 31 Q36 34 34 38 Q32 41 24 41 Q16 41 14 38 Q12 34 17 31 Q14 30 13 27 Q12 20 21 18 Q19 14 24 9 Z" fill="#8a5a2e" stroke="#4a3220" stroke-width="2.2" stroke-linejoin="round"/><circle cx="20" cy="29" r="1.9" fill="#fff"/><circle cx="28" cy="29" r="1.9" fill="#fff"/><circle cx="20.4" cy="29.4" r="1" fill="#241a12"/><circle cx="28.4" cy="29.4" r="1" fill="#241a12"/><path d="M21 34 Q24 36 27 34" fill="none" stroke="#241a12" stroke-width="1.8" stroke-linecap="round"/></svg>'
 ];
 const REVEAL_MS = 3000, RECONNECT_MS = 60000;
+const HAND_STACK_THRESHOLD = 13; // 手札がこの枚数以上なら種類別スタック表示に切り替える
 
 /* ---------- カード絵 (SVG簡易表現, 種類ごとに形・色固定) ---------- */
 const ART = {
@@ -668,6 +669,27 @@ function renderGame() {
   const mh = $('my-hand');
   const handMap = {};
   v.myHand.forEach(t => { handMap[t] = (handMap[t] || 0) + 1; });
+  if (v.myHand.length >= HAND_STACK_THRESHOLD) {
+    /* 枚数が多いときは種類別スタック表示（扇状だと画面を圧迫するため） */
+    const stackTypes = L.TYPES.filter(t => handMap[t]);
+    const availW = Math.max(140, mh.clientWidth - 10);
+    const gapPx = 6, k = stackTypes.length;
+    const uS = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 1;
+    const w = Math.max(30, Math.min(Math.floor(52 * uS), Math.floor((availW - gapPx * (k - 1)) / k)));
+    const hgt = Math.round(w * 64 / 50);
+    let sh = '<h4>自分の手札（' + v.myHand.length + '枚）</h4><div class="hand-stacks">';
+    stackTypes.forEach(t => {
+      sh += '<div class="hand-stack' + (isMyPlayTurn() && sel.card === t ? ' selected' : '') + '" data-type="' + t + '" style="width:' + w + 'px">' +
+        cardFaceHtml(t).replace('class="cardface"', 'class="cardface stack-face" style="width:' + w + 'px;height:' + hgt + 'px"') +
+        '<span class="stack-badge">×' + handMap[t] + '</span></div>';
+    });
+    mh.innerHTML = sh + '</div>';
+    mh.querySelectorAll('.hand-stack').forEach(el => el.addEventListener('pointerdown', () => {
+      if (!isMyPlayTurn()) return;
+      playSe('select'); sel.card = el.dataset.type; sel.declared = el.dataset.type;
+      openPlayDeclare(el.dataset.type);
+    }));
+  } else {
   let hh = '<h4>自分の手札（' + v.myHand.length + '枚）</h4><div class="fan-wrap">';
   const ordered = L.TYPES.flatMap(t => v.myHand.filter(x => x === t));
   const uScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 1;
@@ -686,6 +708,7 @@ function renderGame() {
     playSe('select'); sel.card = el.dataset.type; sel.declared = el.dataset.type;
     openPlayDeclare(el.dataset.type);
   }));
+  }
   renderActionPanel();
   renderStamps();
   /* 切断待ち */
