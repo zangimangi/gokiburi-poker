@@ -177,6 +177,10 @@
     const placedTo = correct ? cur.from : receiverId;
     placeCard(state, placedTo);
     state.lastReveal.correct = correct;
+    /* v1.4.3: コール自体も公開情報として lastReveal に残す（表示の段階分け
+       専用。勝敗・配置の判定には使わない）。時間切れの自動解決では
+       claim は付かない（コールが存在しないため） */
+    state.lastReveal.claim = !!claimTrue;
     return state;
   }
 

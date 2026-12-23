@@ -1490,3 +1490,13 @@ body.texui #decl-bubble,body.texui #judge-bubble,body.texui .stamp-bubble{
   74%{transform:scale(.99) rotate(.4deg)}
   100%{transform:scale(1) rotate(0deg)}
 }
+
+/* ---- v1.4.3: staged judge reveal (call → card open → result) ----
+   Stage 1 shows the face-down card in the centre at the same size the
+   face will have once it flips, so the flip reads as the same card
+   turning over. Stage 3 lights the player who takes the card: their
+   seat label here, their figure via GP3D, and #my-front when it is me */
+#reveal-card .cardback.reveal-back{width:calc(var(--u)*50);height:calc(var(--u)*64);transform:scale(1.8)}
+@media (min-width:1000px){#reveal-card .cardback.reveal-back{width:calc(var(--u)*132);height:calc(var(--u)*167)}}
+.seat-name.hit{background:#ff7a30;color:#fff8ea;transform:scale(1.14);border-bottom-color:#ffe9bb;box-shadow:0 0 10px 2px rgba(255,150,50,.6)}
+#my-front.front-highlight{outline:calc(var(--u)*3) solid #ffb45e;box-shadow:0 0 0 calc(var(--u)*2) #ff7a30,0 0 calc(var(--u)*18) rgba(255,150,50,.65)}

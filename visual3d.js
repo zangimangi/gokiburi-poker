@@ -262,10 +262,24 @@
        and spin the main thread in a mutation loop. */
     document.body.classList.remove('with-call');
   }
+  /* v1.4.3: the host stages judge reveals (1=call / 2=card open /
+     3=result) and ships the stage in the view. Returns 0 when this
+     reveal is not a staged judge reveal */
+  function judgeStageNow() {
+    var v = getView();
+    if (!v || v.gamePhase !== 'reveal' || !v.lastReveal) return 0;
+    var lr = v.lastReveal;
+    if (lr.timedOut || typeof lr.claim !== 'boolean') return 0;
+    return v.revealStage || 3;
+  }
   function showJudgeBubble() {
     var v = getView();
     var lr = v && v.lastReveal;
     if (!lr || lr.timedOut || !lr.to || lr.to === v.myId || typeof lr.correct !== 'boolean') return;
+    /* v1.4.3: the call bubble belongs to stage 1 only. Once the card
+       opens (stage 2) the bubble steps aside so the call and the
+       card's truth are never on screen at the same time */
+    if (judgeStageNow() !== 1) return;
     /* Flicker fix (v1.2.5): during a reveal, renderGame rewrites the
        overlay's class attribute on every host broadcast (~500ms), so
        this observer kept re-firing and showJudgeBubble restarted the
@@ -289,8 +303,9 @@
        colour-coded — amber gold for 本当, red-brown for 嘘 */
     judgeBubble.classList.add(callTrue ? 'call-true' : 'call-false', 'slam');
     document.body.classList.add('with-call');
-    /* stay for the whole reveal (2.5s); hiding is driven by the overlay
-       observer below — this timer is only a safety net */
+    /* v1.4.3: the bubble is up only for stage 1 (the call, ~0.9s);
+       hiding at stage 2 is driven by the stage sync below — this
+       timer is only a safety net */
     clearTimeout(judgeBubbleTimer);
     judgeBubbleTimer = setTimeout(hideJudgeBubble, 2900);
   }
@@ -300,6 +315,21 @@
     judgeWasVisible = vis;
     if (vis) showJudgeBubble(); else hideJudgeBubble();
   }).observe($('reveal-overlay'), { attributes: true, attributeFilter: ['class'] });
+  /* v1.4.3: follow the host-driven reveal stage — show the call bubble
+     during stage 1, retire it the moment the card opens (stage 2).
+     During my own judge the bubble must stay down (my call is the
+     central word), so a stale bubble from an earlier reveal is
+     actively cleared instead of left to its safety timer */
+  setInterval(function () {
+    if ($('reveal-overlay').classList.contains('hidden')) return;
+    var st = judgeStageNow();
+    if (st === 1) {
+      var v = getView();
+      if (v && v.lastReveal && v.lastReveal.to === v.myId) hideJudgeBubble();
+      else showJudgeBubble();
+    }
+    else if (st >= 2) hideJudgeBubble();
+  }, 250);
 
   /* ---------- stamp bubbles ----------
      A stamp is speech too: show it in a bubble from the sender's seat
@@ -467,6 +497,13 @@
     if (id) hlSet(id, 'front'); else hlClear('front');
   };
 
+  /* v1.4.3: at the result stage of a reveal, the player who takes the
+     card is lit the same way (owner 'reveal', so it never fights the
+     aim / seat / front highlights) */
+  window.__revealHighlight = function (id) {
+    if (id) hlSet(id, 'reveal'); else hlClear('reveal');
+  };
+
   window.__aimAt = function (id) {
     aimTargetId = id;
     var idx = aimIndex();
@@ -505,12 +542,21 @@
       if (v.gamePhase === 'play') turnId = v.starterId;
       else if (v.gamePhase === 'decide' && v.current) turnId = v.current.to;
     }
+    /* v1.4.3: while the result stage of a reveal is up, the seat label
+       of the player who took the card is lit too (figure highlight is
+       driven from app.js via __revealHighlight) */
+    var hitId = null;
+    if (v && v.players && v.gamePhase === 'reveal' && v.lastReveal && !v.notice) {
+      var hlr = v.lastReveal;
+      var hStaged = typeof hlr.claim === 'boolean' && !hlr.timedOut;
+      if (!hStaged || (v.revealStage || 3) >= 3) hitId = hlr.placedTo;
+    }
     var hp = (window.GP3D && window.GP3D.headPoints) ? window.GP3D.headPoints() : null;
     var hpSig = (hp && hp[0]) ? hp[0].x.toFixed(3) + ',' + hp[0].y.toFixed(3) : 'no3d';
     var sig = others.map(function (p) {
       return p.id + ':' + p.name;
     }).join(';') +
-      '|turn:' + (turnId || '') + '|hp:' + hpSig + '|' + screen.clientWidth + 'x' + screen.clientHeight;
+      '|turn:' + (turnId || '') + '|hit:' + (hitId || '') + '|hp:' + hpSig + '|' + screen.clientWidth + 'x' + screen.clientHeight;
     if (sig === seatUiSig) return;
     seatUiSig = sig;
     seatLayer.innerHTML = '';
@@ -526,7 +572,7 @@
       var pidx = v.players.findIndex(function (x) { return x.id === p.id; });
       zone.style.setProperty('--pc', colors[Math.max(0, pidx) % colors.length] || '#888888');
       var nm = document.createElement('span');
-      nm.className = 'seat-name' + (p.id === turnId ? ' turn' : '');
+      nm.className = 'seat-name' + (p.id === turnId ? ' turn' : '') + (p.id === hitId ? ' hit' : '');
       nm.textContent = p.name;
       zone.appendChild(nm);
       /* v1.3.0: opponent status (hand count / front) is shown only in

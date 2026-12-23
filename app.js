@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.4.2 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.4.2';
+/* ゴキブリポーカー v1.4.3 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.4.3';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -15,6 +15,11 @@ const STAMP_ART = [
 ];
 const STAMP_LABELS = ['ニヤリ','ギモン','笑い','ウインク','キメ','うんち'];
 const REVEAL_MS = 2500, RECONNECT_MS = 60000;
+/* v1.4.3: 判定が成立した公開表示は段階に分ける（コール表示→カード公開
+   →結果表示）。合計 3.3秒。時間切れの自動解決（コールなし）と経緯表示
+   （notice）は従来どおり REVEAL_MS の一括表示 */
+const REVEAL_CALL_MS = 900, REVEAL_OPEN_MS = 900, REVEAL_RESULT_MS = 1500;
+const REVEAL_STAGED_MS = REVEAL_CALL_MS + REVEAL_OPEN_MS + REVEAL_RESULT_MS;
 
 /* ---------- カード絵 (リアル寄りSVG, 種類ごとに形・色固定) ---------- */
 const ART = {
@@ -125,6 +130,10 @@ function hostInit() {
     deadline: 0, timerKind: null, // 'turn'|'reveal'|'reconnect'
     pausedRemaining: 0, pausedKind: null, disconnectedId: null, reconnectDeadline: 0,
     stateSeq: 0, // 状態遷移ごとの連番。CPUのターン判定キーの一意性に使う
+    /* v1.4.3: 判定公開の段階表示。revealStage は 0=段階なし（従来表示）/
+       1=コール表示 / 2=カード公開 / 3=結果表示。revealTotal はその公開
+       フェーズ全体の長さ(ms)。revealKey は段階境界の予約送信の世代 */
+    revealStage: 0, revealTotal: REVEAL_MS, revealKey: 0,
     stamps: {}, // id -> {idx, until}
     /* ターン履歴（公開済みイベントのみで構築する。宣言・回し・判定・引き取りは
        全員に見えている情報であり、カードの中身は公開された時点で初めて載せる。
@@ -147,6 +156,7 @@ function hostAddSelf() {
   hostState.members.push({ id: myId, name: saved.name || 'ホスト', conn: null, connected: true });
 }
 function hostBroadcast() {
+  hostSyncRevealStage();
   hostState.members.forEach(m => {
     const v = hostMakeView(m.id);
     if (m.id === myId) { view = v; render(); }
@@ -170,6 +180,7 @@ function hostMakeView(forId) {
     const dm = hs.members.find(m => m.id === hs.disconnectedId);
     base.disconnectedName = dm ? dm.name : '';
   }
+  base.revealStage = hs.revealStage; // v1.4.3: 判定公開の段階（全員で同期）
   if (!hs.game) return base;
   const g = hs.game;
   base.gamePhase = g.phase;
@@ -206,7 +217,7 @@ function hostClearTimer() { hostState.timerKind = null; hostState.deadline = 0; 
 function hostBeginTurnTimer() {
   const hs = hostState;
   if (!hs.game) return;
-  if (hs.game.phase === 'reveal') hostStartTimer('reveal', REVEAL_MS / 1000);
+  if (hs.game.phase === 'reveal') hostStartTimer('reveal', (hs.revealTotal || REVEAL_MS) / 1000);
   else if (hs.game.phase === 'play' || hs.game.phase === 'decide') {
     if (hs.timerSec > 0) hostStartTimer('turn', hs.timerSec); else hostClearTimer();
   } else hostClearTimer();
@@ -220,6 +231,7 @@ function hostStartGame(firstStarterId) {
   hs.game = L.createGame(ids, Math.random, starterIdx);
   hs.phase = 'game';
   hs.history = []; hs.pendingTurn = null; hs.noticeLogged = false;
+  hs.revealStage = 0; hs.revealTotal = REVEAL_MS; hs.revealKey++;
   if (hs.game.phase === 'over' && hs.game.loseReason === 'nohand') {
     hs.history.push({ kind: 'nohand', playerId: ids[hs.game.starterIndex] });
   }
@@ -254,14 +266,46 @@ function hostHandleAction(fromId, msg) {
   hs.stateSeq++; // play/judge/pass が成立したら新しい判断ポイントとして連番を進める（peekは早期returnで対象外）
   hostBroadcast();
 }
+/* v1.4.3: 判定が成立した公開フェーズの段階表示を準備する。
+   コール（claim）がある公開だけを段階化し、段階1（コール表示）から
+   始める。段階の境界ではビューを送り直して全員の表示を揃え、カードを
+   めくる音は段階2（カード公開）の境界で鳴らす。時間切れの自動解決
+   （コールなし）は段階化せず従来の一括表示にする */
+function hostSetupReveal() {
+  const hs = hostState, g = hs.game;
+  const lr = g && g.lastReveal;
+  const staged = !!(g && g.phase === 'reveal' && lr && typeof lr.claim === 'boolean' && !lr.timedOut);
+  hs.revealStage = staged ? 1 : 0;
+  hs.revealTotal = staged ? REVEAL_STAGED_MS : REVEAL_MS;
+  if (!staged) return false;
+  const key = ++hs.revealKey;
+  [REVEAL_CALL_MS, REVEAL_CALL_MS + REVEAL_OPEN_MS].forEach((ms, i) => {
+    setTimeout(() => {
+      if (hostState !== hs || hs.revealKey !== key || !hs.game || hs.game.phase !== 'reveal') return;
+      if (i === 1) hostBroadcastSound('flip');
+      hostBroadcast();
+    }, ms);
+  });
+  return true;
+}
+/* 段階は締切までの残り時間から逆算する。CPU一時停止や切断待ちで締切が
+   凍結・延長されても、段階は表示とずれない */
+function hostSyncRevealStage() {
+  const hs = hostState;
+  if (!hs || !hs.revealStage || hs.timerKind !== 'reveal' || !hs.deadline) return;
+  const elapsed = hs.revealTotal - Math.max(0, hs.deadline - Date.now());
+  hs.revealStage = elapsed < REVEAL_CALL_MS ? 1 : elapsed < REVEAL_CALL_MS + REVEAL_OPEN_MS ? 2 : 3;
+}
 function afterResolve() {
   const g = hostState.game;
   if (g.phase === 'over') {
     hostState.phase = 'over'; hostClearTimer();
+    hostState.revealStage = 0; hostState.revealTotal = REVEAL_MS;
     hostBroadcastSound('lose');
   } else {
-    hostBeginTurnTimer(); // reveal 3秒
-    hostBroadcastSound('flip');
+    const staged = hostSetupReveal();
+    hostBeginTurnTimer(); // reveal（段階表示なら合計3.3秒、従来は2.5秒）
+    if (!staged) hostBroadcastSound('flip');
   }
 }
 function hostBroadcastSound(kind) {
@@ -293,6 +337,7 @@ setInterval(() => {
   const kind = hs.timerKind; hostClearTimer();
   if (kind === 'reveal' && hs.game) {
     L.advanceAfterReveal(hs.game);
+    hs.revealStage = 0; hs.revealTotal = REVEAL_MS; // 段階表示はこの公開で終了
     /* 出す番で手札0枚の敗北は、経緯表示（notice）が出た時点で履歴に残す */
     if (hs.game.notice && hs.game.notice.kind === 'nohand' && !hs.noticeLogged) {
       hs.noticeLogged = true;
@@ -865,7 +910,7 @@ function renderGame() {
   /* 中段: 流れ（文言のみ。今のカード自体は背景テーブルの上に伏せて
      置かれる表示に一本化したため、流れ欄にカードは置かない（v1.3.4） */
   const flow = $('flow-text');
-  const flowSig = [v.gamePhase,
+  const flowSig = [v.gamePhase, v.revealStage || 0,
     v.current ? [v.current.from, v.current.to, v.current.declared, (v.current.actors || []).length].join('>') : '',
     v.lastReveal ? [v.lastReveal.card, v.lastReveal.placedTo].join('>') : '',
     v.notice ? [v.notice.kind, v.notice.playerId].join('>') : '',
@@ -876,13 +921,22 @@ function renderGame() {
     flow.textContent = (noticed ? noticed.name : '') + ' は出す番ですが、手札が1枚もありません';
   } else if (v.gamePhase === 'reveal' && v.lastReveal) {
     const placed = v.players.find(p => p.id === v.lastReveal.placedTo);
-    flow.innerHTML = '正体は <span class="decl"></span> でした。' + (placed ? placed.name : '') + ' が引き取りました' +
-      ' <span class="turn-note"></span>';
-    flow.querySelector('.decl').textContent = L.TYPE_NAMES[v.lastReveal.card];
-    /* v1.4.0: 公開中は結果表示を優先しつつ、次に誰の番かも併記する
-       （引き取った人が次の出し手）。公開カードは中央の拡大表示だけに
-       する（流れ欄の小サムネイルは席と結び付かず浮いて見えるため置かない） */
-    flow.querySelector('.turn-note').textContent = placed ? '― 次は ' + placed.name + ' の番です' : '';
+    /* v1.4.3: 段階1・2（コール表示・カード公開）の間は結果をまだ出さず、
+       判定した人のコールだけを流れ表示にも出す。結果文は段階3から */
+    if (typeof v.lastReveal.claim === 'boolean' && !v.lastReveal.timedOut && (v.revealStage || 3) < 3) {
+      const judge = v.players.find(p => p.id === v.lastReveal.to);
+      flow.innerHTML = '<b></b> は <span class="decl"></span> と判定しました';
+      flow.querySelector('b').textContent = judge ? judge.name : '?';
+      flow.querySelector('.decl').textContent = '『' + (v.lastReveal.claim ? '本当' : '嘘') + '』';
+    } else {
+      flow.innerHTML = '正体は <span class="decl"></span> でした。' + (placed ? placed.name : '') + ' が引き取りました' +
+        ' <span class="turn-note"></span>';
+      flow.querySelector('.decl').textContent = L.TYPE_NAMES[v.lastReveal.card];
+      /* v1.4.0: 公開中は結果表示を優先しつつ、次に誰の番かも併記する
+         （引き取った人が次の出し手）。公開カードは中央の拡大表示だけに
+         する（流れ欄の小サムネイルは席と結び付かず浮いて見えるため置かない） */
+      flow.querySelector('.turn-note').textContent = placed ? '― 次は ' + placed.name + ' の番です' : '';
+    }
   } else if (v.current) {
     const from = v.players.find(p => p.id === v.current.from);
     const to = v.players.find(p => p.id === v.current.to);
@@ -910,11 +964,18 @@ function renderGame() {
   if (activeKey && activeKey !== renderGame._slideKey) { playSe('pass'); }
   renderGame._slideKey=activeKey;
   const ov=$('reveal-overlay');
-  if(v.gamePhase==='reveal'&&(v.notice||v.lastReveal)){
+  const lrNow=v.lastReveal;
+  /* v1.4.3: 判定が成立した公開は段階表示（1=コールのみ / 2=カード公開 /
+     3=結果）。段階はホストが決めてビューに載せるので全員が同じ順序で見る。
+     時間切れ（コールなし）・経緯表示は段階なし（rvStage=0）で従来表示 */
+  const stagedRv = v.gamePhase==='reveal' && lrNow && typeof lrNow.claim==='boolean' && !lrNow.timedOut;
+  const rvStage = stagedRv ? (v.revealStage || 3) : 0;
+  if(v.gamePhase==='reveal'&&(v.notice||lrNow)){
     ov.classList.remove('hidden');
     /* 公開カードは公開内容が変わった時だけ作り直す。再描画のたびに innerHTML を
-       差し替えると flip-in アニメーションが再起動して点滅して見えるため。 */
-    const rk=v.notice ? 'notice>'+v.notice.kind+'>'+v.notice.playerId : 'reveal>'+v.lastReveal.card+'>'+v.lastReveal.declared;
+       差し替えると flip-in アニメーションが再起動して点滅して見えるため。
+       v1.4.3: 段階もキーに含め、段階が進んだ時だけ作り直す */
+    const rk=v.notice ? 'notice>'+v.notice.kind+'>'+v.notice.playerId : 'reveal>'+lrNow.card+'>'+lrNow.declared+'>s'+rvStage;
     if(renderGame._revealKey!==rk){
       renderGame._revealKey=rk;
       if(v.notice){
@@ -922,17 +983,44 @@ function renderGame() {
         $('reveal-card').innerHTML='';
         $('reveal-word').classList.remove('call-true','call-false','call-slam');
         $('reveal-word').textContent=(noticed?noticed.name:'')+' は出す番で手札がありません';
+      }else if(stagedRv && rvStage===1){
+        /* 段階1: コールだけを先に出す。カードはまだ伏せたままにし、
+           結果（本当だったか）は出さない。コールの言葉と色分け・
+           スラム表示は v1.4.2 の判定コールと同じ見せ方を使う */
+        $('reveal-card').innerHTML='<div class="cardback reveal-back"></div>';
+        const rw=$('reveal-word');
+        rw.textContent=lrNow.claim?'本当！':'嘘！';
+        rw.classList.remove('call-true','call-false','call-slam'); void rw.offsetWidth;
+        rw.classList.add(lrNow.claim?'call-true':'call-false','call-slam');
+      }else if(stagedRv && rvStage===2){
+        /* 段階2: カードだけをめくって見せる。結果の言葉はまだ出さない */
+        $('reveal-card').innerHTML=cardFaceHtml(lrNow.card);
+        const rw=$('reveal-word');
+        rw.textContent='';
+        rw.classList.remove('call-true','call-false','call-slam');
       }else{
-        $('reveal-card').innerHTML=cardFaceHtml(v.lastReveal.card);
+        $('reveal-card').innerHTML=cardFaceHtml(lrNow.card);
         /* v1.4.2: 判定結果の言葉（本当！／ウソ！）を色分けし（本当=琥珀金、
            ウソ=赤茶）、叩きつけるステップアニメーションで表示する */
-        const rw=$('reveal-word'); const wasTrue=v.lastReveal.card===v.lastReveal.declared;
+        const rw=$('reveal-word'); const wasTrue=lrNow.card===lrNow.declared;
         rw.textContent=wasTrue?'本当！':'ウソ！';
         rw.classList.remove('call-true','call-false','call-slam'); void rw.offsetWidth;
         rw.classList.add(wasTrue?'call-true':'call-false','call-slam');
       }
     }
   }else{ov.classList.add('hidden');renderGame._revealKey=null;}
+  /* v1.4.3 段階3（結果表示）: カードを受け取る側を強調する。他プレイヤー
+     は人影ハイライト（visual3d の 'reveal' オーナー。席名ラベルの強調も
+     visual3d 側）とし、自分が受け取る場合は自分の場パネルを光らせる。
+     段階1・2と経緯表示（notice）では強調しない */
+  const hlId = (v.gamePhase==='reveal' && lrNow && !v.notice && (!stagedRv || rvStage>=3)) ? lrNow.placedTo : null;
+  if (hlId !== (renderGame._revealHl || null)) {
+    if (renderGame._revealHl && renderGame._revealHl === v.myId) $('my-front').classList.remove('front-highlight');
+    if (window.__revealHighlight) window.__revealHighlight(null);
+    renderGame._revealHl = hlId;
+    if (hlId && hlId === v.myId) $('my-front').classList.add('front-highlight');
+    else if (hlId && window.__revealHighlight) window.__revealHighlight(hlId);
+  }
   /* 制限時間は懐中時計で示す: 針が1周=制限時間全体、周囲の弧が残量。
      残り10秒で赤く光り、秒数を時計の中に出す。「なし」では時計自体を出さない */
   const watch=$('timer-watch'),showTimer=v.reconnectLeft==null&&v.timerSec>0&&(v.gamePhase==='play'||v.gamePhase==='decide');

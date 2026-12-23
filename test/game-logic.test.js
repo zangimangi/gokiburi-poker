@@ -83,6 +83,24 @@ test('判定が正解なら出し手が、外れなら受け手が置く', () =>
   assert.deepStrictEqual(s.players[0].front, [card]);
 });
 
+test('v1.4.3: 判定では lastReveal.claim にコールが残り、時間切れでは残らない', () => {
+  // claim は表示の段階分け専用で、配置・勝敗は従来どおり
+  let s = L.createGame(ids(3), L.mulberry(4), 0);
+  const card = s.players[0].hand[0];
+  L.startDispute(s, 'p0', card, 'p1', card);
+  L.judge(s, 'p1', false);
+  assert.strictEqual(s.lastReveal.claim, false);
+  assert.strictEqual(s.lastReveal.correct, false); // 本当の宣言に「嘘」は不正解
+  assert.strictEqual(s.lastReveal.placedTo, 'p1');
+  // 時間切れの自動解決はコールが無いので claim は付かない
+  s = L.createGame(ids(3), L.mulberry(4), 0);
+  const c2 = s.players[0].hand[0];
+  L.startDispute(s, 'p0', c2, 'p1', c2);
+  L.timeoutResolve(s, L.mulberry(7));
+  assert.strictEqual(s.lastReveal.timedOut, true);
+  assert.strictEqual(s.lastReveal.claim, undefined);
+});
+
 function bareState(fronts) {
   // 敗北条件を直接確かめるための最小状態
   return {
