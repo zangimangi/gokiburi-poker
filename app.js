@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.4.3 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.4.3';
+/* ゴキブリポーカー v1.4.4 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.4.4';
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1015,10 +1015,13 @@ function renderGame() {
      段階1・2と経緯表示（notice）では強調しない */
   const hlId = (v.gamePhase==='reveal' && lrNow && !v.notice && (!stagedRv || rvStage>=3)) ? lrNow.placedTo : null;
   if (hlId !== (renderGame._revealHl || null)) {
-    if (renderGame._revealHl && renderGame._revealHl === v.myId) $('my-front').classList.remove('front-highlight');
+    /* v1.4.4: スマホ版では自分の場パネルが無いため、左下の自分の場
+       ボタン側にも同じ強調クラスを付け外しする（PCではボタンは
+       非表示なので見た目に影響しない） */
+    if (renderGame._revealHl && renderGame._revealHl === v.myId) { $('my-front').classList.remove('front-highlight'); $('my-front-btn').classList.remove('front-highlight'); }
     if (window.__revealHighlight) window.__revealHighlight(null);
     renderGame._revealHl = hlId;
-    if (hlId && hlId === v.myId) $('my-front').classList.add('front-highlight');
+    if (hlId && hlId === v.myId) { $('my-front').classList.add('front-highlight'); $('my-front-btn').classList.add('front-highlight'); }
     else if (hlId && window.__revealHighlight) window.__revealHighlight(hlId);
   }
   /* 制限時間は懐中時計で示す: 針が1周=制限時間全体、周囲の弧が残量。
@@ -1046,6 +1049,10 @@ function renderGame() {
     fh += '<div class="my-hand-count">手札 あと ' + v.myHand.length + '枚</div>';
     mf.innerHTML = fh;
     /* 自分のスタンプも visual3d.js が吹き出しで表示する */
+    /* v1.4.4: スマホ版の左下ボタン（自分の場／残り手札）も同じ署名で
+       更新する。文言はスマホ版のみ「残り手札（N枚）」に変わる */
+    $('my-front-btn-front').textContent = '自分の場（' + v.myFront.length + '枚）';
+    $('my-front-btn-hand').textContent = '残り手札（' + v.myHand.length + '枚）';
   }
   /* 自分の手札 */
   const mh = $('my-hand');
@@ -1134,6 +1141,13 @@ function renderGame() {
     $('btn-rematch').classList.toggle('hidden', !v.isHost);
     ro.classList.remove('hidden');
   } else ro.classList.add('hidden');
+}
+
+/* 自分の場ポップアップを開く（PC: 自分の場パネル／スマホ: 左下ボタン共通） */
+function openOwnFront() {
+  if (!view || !view.players) return;
+  const me = view.players.find(p => p.id === view.myId);
+  if (me) openFront({ name: me.name, front: view.myFront || [], handCount: view.myHand ? view.myHand.length : me.handCount });
 }
 
 function openFront(player) {
@@ -1544,11 +1558,9 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btn-leave-cancel').addEventListener('click', () => $('leave-popup').classList.add('hidden'));
   $('leave-popup').addEventListener('click', e => { if (e.target === $('leave-popup') && Date.now() - popupGuard > 400) $('leave-popup').classList.add('hidden'); });
   /* 自分の場タップで内訳ポップアップを開く（#my-front 自体は静的要素なので一度だけ登録） */
-  $('my-front').addEventListener('click', () => {
-    if (!view || !view.players) return;
-    const me = view.players.find(p => p.id === view.myId);
-    if (me) openFront({ name: me.name, front: view.myFront || [], handCount: view.myHand ? view.myHand.length : me.handCount });
-  });
+  $('my-front').addEventListener('click', openOwnFront);
+  /* v1.4.4: スマホ版の左下ボタンも同じポップアップを開く */
+  $('my-front-btn').addEventListener('click', openOwnFront);
   $('input-name').value = saved.name || '';
   $('chk-se').checked = !!saved.se;
   $('chk-bgm').checked = !!saved.bgm;

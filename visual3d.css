@@ -409,6 +409,25 @@ body.texui .cardback{
 body.texui #my-front{background-image:var(--tex-wood-dark);background-size:160px}
 #my-front h4{color:#e8c877;letter-spacing:.06em;text-shadow:0 1px 2px rgba(0,0,0,.85);border-bottom:2px solid rgba(216,164,90,.35);padding-bottom:calc(var(--u)*3)}
 #my-front .front-row2.is-danger .fr-name,#my-front .front-row2.is-danger .fr-count{color:#ff8a76}
+/* v1.4.4: smartphone-only replacement for the always-on my-front board.
+   Hidden everywhere else (PC keeps the board); the smartphone media
+   query at the end of this file hides #my-front and shows this button
+   instead. Same dark wooden board material as #my-front, two lines:
+   my front count / remaining hand count. Tapping opens the same
+   front popup as an opponent's front (one row per type). */
+#my-front-btn{
+  display:none;flex-direction:column;align-items:flex-start;justify-content:center;
+  gap:calc(var(--u)*2);align-self:flex-end;flex:none;
+  padding:calc(var(--u)*7) calc(var(--u)*9);
+  background-color:#2c190b;color:#f0e3c2;border:3px solid #140a03;border-radius:3px;
+  box-shadow:inset 0 0 0 2px rgba(216,164,90,.20),inset 0 10px 18px rgba(0,0,0,.38),0 5px 0 #100702,0 10px 14px rgba(0,0,0,.55);
+  font-weight:700;font-size:max(11px,calc(var(--u)*12));line-height:1.35;
+  text-shadow:0 1px 2px rgba(0,0,0,.85);white-space:nowrap;cursor:pointer;text-align:left;
+}
+body.texui #my-front-btn{background-image:var(--tex-wood-dark);background-size:160px}
+#my-front-btn span{display:block}
+#my-front-btn-hand{color:#e8c877}
+#my-front-btn:active{transform:translateY(1px)}
 /* flow text: a wooden plaque instead of a translucent strip */
 #flow-text,body.has3d #flow-text{
   background-color:#2a180a;color:#f0e3c2;border:2px solid #140a03;border-radius:3px;
@@ -1426,6 +1445,20 @@ body.texui #stamp-panel button,body.texui .decl-grid button{background-size:160p
   #play-popup .popup-box{width:min(88%,calc(var(--u)*430));padding:calc(var(--u)*10)}
   #play-popup.target-mode .popup-box{width:min(92%,calc(var(--u)*470))}
   .decl-grid button svg{width:calc(var(--u)*17);height:calc(var(--u)*17)}
+  /* v1.4.4: on phones my front is no longer always on screen. The
+     board is hidden and the two-line button at the bottom-left of the
+     bottom row takes its place (tap = my front popup). With no board,
+     the 60dvh height cap above has nothing to cap on phones; the PC
+     50% cap is untouched. */
+  #my-front{display:none}
+  #my-front-btn{display:flex}
+  /* v1.4.4 (addendum, user instruction 2026-12-25): the judge popup
+     is one size smaller on phones (about 10%). Only the rendered
+     size changes — the free open/close non-modal behaviour is
+     untouched. The box is anchored to the bottom-right corner it
+     already sits in, so it shrinks away from the top-right button
+     cluster and the centre of the table. PC sizes are unchanged. */
+  #judge-popup .popup-box{transform:scale(.9);transform-origin:bottom right}
 }
 
 /* ================= v1.4.2 =================
@@ -1499,4 +1532,6 @@ body.texui #decl-bubble,body.texui #judge-bubble,body.texui .stamp-bubble{
 #reveal-card .cardback.reveal-back{width:calc(var(--u)*50);height:calc(var(--u)*64);transform:scale(1.8)}
 @media (min-width:1000px){#reveal-card .cardback.reveal-back{width:calc(var(--u)*132);height:calc(var(--u)*167)}}
 .seat-name.hit{background:#ff7a30;color:#fff8ea;transform:scale(1.14);border-bottom-color:#ffe9bb;box-shadow:0 0 10px 2px rgba(255,150,50,.6)}
-#my-front.front-highlight{outline:calc(var(--u)*3) solid #ffb45e;box-shadow:0 0 0 calc(var(--u)*2) #ff7a30,0 0 calc(var(--u)*18) rgba(255,150,50,.65)}
+/* v1.4.4: on phones the board is hidden, so the same glow lands on
+   the my-front button instead (app.js toggles the class on both) */
+#my-front.front-highlight,#my-front-btn.front-highlight{outline:calc(var(--u)*3) solid #ffb45e;box-shadow:0 0 0 calc(var(--u)*2) #ff7a30,0 0 calc(var(--u)*18) rgba(255,150,50,.65)}
