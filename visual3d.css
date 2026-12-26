@@ -1459,6 +1459,28 @@ body.texui #stamp-panel button,body.texui .decl-grid button{background-size:160p
      already sits in, so it shrinks away from the top-right button
      cluster and the centre of the table. PC sizes are unchanged. */
   #judge-popup .popup-box{transform:scale(.9);transform-origin:bottom right}
+  /* v1.4.5: compact target-selection rows on phones so that at
+     6 players all five targets fit the docked box (max-height
+     56dvh) without scrolling. Only the target stage of the play
+     popup shrinks — box padding, the title, each row's padding /
+     margins / type, the front-count chips and the cancel button —
+     while the dock position, the aiming translucency and the
+     one-tap confirm flow stay as they were. The declaration stage
+     and PC widths are untouched. Measured before: row 41.6px,
+     box scrollHeight 334px vs clientHeight 212px at 844x390. */
+  #play-popup.target-mode .popup-box{padding:calc(var(--u)*7)}
+  #play-popup.target-mode #play-popup-title{font-size:max(12px,calc(var(--u)*13));line-height:1.25;margin-bottom:calc(var(--u)*3)}
+  #play-popup.target-mode .play-target-row{
+    padding:calc(var(--u)*2) calc(var(--u)*7);
+    margin-bottom:calc(var(--u)*2.5);
+    gap:6px;
+    font-size:max(11.5px,calc(var(--u)*12.5));
+    line-height:1.3;
+  }
+  #play-popup.target-mode .play-target-row::after{font-size:14px}
+  #play-popup.target-mode .play-target-row .mini{font-size:max(9px,calc(var(--u)*10))}
+  #play-popup.target-mode .play-target-row .mini svg{width:calc(var(--u)*11);height:calc(var(--u)*11)}
+  #play-popup.target-mode #play-popup-close{min-height:max(28px,calc(var(--u)*32));padding:calc(var(--u)*3) calc(var(--u)*12);font-size:max(12px,calc(var(--u)*13))}
 }
 
 /* ================= v1.4.2 =================
