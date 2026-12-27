@@ -1,6 +1,8 @@
 /* ゴキブリポーカー v1.2.1 — Three.js ローポリ3D背景（scene3d.js）。
    style.css の後に読み込み、scene3d.js が最初のフレームを描画した場合だけ
    body.has3d を付ける。WebGL を使えない環境では従来の2D背景にフォールバックする。 */
+/* v1.4.7: ダブルタップズーム無効化の基本ルール（style.css と同じ全要素指定を、このファイル単体でも効くよう明示） */
+*{touch-action:manipulation}
 /* ---- 3D canvas layer ---- */
 #scene3d{position:fixed;inset:0;z-index:0;pointer-events:none;background:#070302}
 #scene3d canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
@@ -85,6 +87,10 @@ body.cpu-paused #btn-cpu-pause{background:linear-gradient(#b03a2e,#8e2f24);color
 /* ---- v1.2.3 ---- */
 /* (v1.3.0: the other-players chips row was removed entirely — see the
    v1.3.0 section at the end of this file) */
+/* v1.4.7: fan の ×N バッジは左上へ移した。右上だと右隣の fan-card
+   （margin-left:-34% で重なり、z-index が右ほど大きい）に覆われて
+   右端以外のグループの枚数が見えなかった。自グループは左隣より上に
+   描かれるため、左側のバッジは隣に覆われない。 */
 /* held fan: type groups fanned from below, layers offset like real cards.
    Hovering (or selecting) a group lifts it out of the fan so the card
    under the cursor is unmistakable. */
@@ -100,7 +106,7 @@ body.cpu-paused #btn-cpu-pause{background:linear-gradient(#b03a2e,#8e2f24);color
 .fan-card.selected .fan-lift{transform:translateY(calc(var(--u)*-13))}
 .fan-card:hover .fan-face{filter:brightness(1.1);box-shadow:0 0 0 2px #e8c877,0 6px 10px rgba(0,0,0,.5)}
 .fan-card.selected .fan-face{filter:brightness(1.08);box-shadow:0 0 0 2px #e8c877,0 6px 10px rgba(0,0,0,.5)}
-.fan-card .stack-badge{top:calc(var(--u)*-7);right:calc(var(--u)*-9)}
+.fan-card .stack-badge{top:calc(var(--u)*-7);left:calc(var(--u)*-9);right:auto;z-index:6}
 /* front rows: one row per type, overlapping mini cards + name + count.
    Shared by my front panel and the opponent front popup. */
 .front-rows{display:flex;flex-direction:column;gap:calc(var(--u)*4)}
@@ -288,6 +294,12 @@ body.dev-on #timer-watch{top:calc(var(--u)*38 + env(safe-area-inset-top, 0px))}
    judge popups. Contain the fan in its own stacking context and put
    every popup overlay above the table card and the aim layer */
 #bottom-row{position:relative;z-index:1}
+/* v1.4.7: keep the hand fan above the (transparent) seat touch layer
+   (z-index 3). One fan group's xN badge sat under an opponent seat
+   zone at phone widths, so the badge area hit-tested to the zone
+   instead of its own card. The fan still stays below the aim layer
+   (28), the table card (29) and every popup (50). */
+#screen-game #bottom-row{z-index:4}
 .popup-overlay{z-index:50}
 #history-popup{z-index:50}
 #table-card{z-index:29}

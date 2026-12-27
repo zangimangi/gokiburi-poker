@@ -1,6 +1,26 @@
 'use strict';
-/* ゴキブリポーカー v1.4.6 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.4.6';
+/* ゴキブリポーカー v1.4.7 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.4.7';
+/* v1.4.7: ダブルタップズーム防止の JS ガード（CSS の touch-action: manipulation を補強）。
+   iOS Safari、特にホーム画面版では CSS だけでは止め切れないケースがあるため、
+   前回 touchend から 300ms 以内の 2 回目の touchend を preventDefault して、
+   ズームの引き金になる後続の click を打ち消す。
+   - マルチタッチ（ピンチ中／ピンチ終了時）は対象外: 指がまだ残っている touchend では発動しない
+   - 入力欄（input/textarea/select/contenteditable）は除外する
+   - gesturestart は使わない（ピンチズームを残すため）
+   - 副作用: ボタン類の click は 300ms 以内の連打では 2 回目が抑止される（許容範囲）。
+     手札選択や紋章タップ等の pointerdown 処理は、touchend の preventDefault では止まらない */
+(function () {
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', (e) => {
+    if (e.touches && e.touches.length > 0) { lastTouchEnd = 0; return; }
+    const tgt = e.target;
+    if (tgt && tgt.closest && tgt.closest('input, textarea, select, [contenteditable]')) { lastTouchEnd = 0; return; }
+    const now = Date.now();
+    if (now - lastTouchEnd <= 300) { e.preventDefault(); lastTouchEnd = 0; }
+    else lastTouchEnd = now;
+  }, { passive: false });
+})();
 const L = window.GameLogic;
 const PEER_PREFIX = 'gokiburi-poker-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
