@@ -1,6 +1,6 @@
 'use strict';
-/* ゴキブリポーカー v1.4.7 - PeerJS ホスト権威クライアント */
-const APP_VERSION = '1.4.7';
+/* ゴキブリポーカー v1.4.8 - PeerJS ホスト権威クライアント */
+const APP_VERSION = '1.4.8';
 /* v1.4.7: ダブルタップズーム防止の JS ガード（CSS の touch-action: manipulation を補強）。
    iOS Safari、特にホーム画面版では CSS だけでは止め切れないケースがあるため、
    前回 touchend から 300ms 以内の 2 回目の touchend を preventDefault して、

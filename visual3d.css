@@ -300,6 +300,17 @@ body.dev-on #timer-watch{top:calc(var(--u)*38 + env(safe-area-inset-top, 0px))}
    instead of its own card. The fan still stays below the aim layer
    (28), the table card (29) and every popup (50). */
 #screen-game #bottom-row{z-index:4}
+/* v1.4.8: bottom-row の透明な余白はタップを透過させ、席ゾーン（z-index 3）
+   へ届ける。v1.4.7 で bottom-row を z-index 4 に上げたため、手札エリアの
+   透明部分が席ゾーンの大部分を覆い、相手の人影／名前ラベルをタップしても
+   相手の場ポップアップが開かなくなっていた（デグレ）。
+   実際に操作する要素（自分の場パネル／自分の場ボタン／手札カード）だけ
+   pointer-events を戻し、それ以外は透過させる。手札カードとバッジの
+   重なり順（バッジが席ゾーンより上）は z-index 4 のまま維持される。 */
+#screen-game #bottom-row{pointer-events:none}
+#screen-game #bottom-row #my-front,
+#screen-game #bottom-row #my-front-btn,
+#screen-game #bottom-row .fan-card{pointer-events:auto}
 .popup-overlay{z-index:50}
 #history-popup{z-index:50}
 #table-card{z-index:29}
